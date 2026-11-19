@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""
+All-in-One Launch File: Gazebo World + Robot (Burger or Waffle Pi) + Line Detector + PID Controller + RViz2
+
+Usage Examples:
+  # Run complete system with Burger on Track 1 (default):
+  ros2 launch line_follower_sim full_demo.launch.py
+
+  # Run complete system with Burger on Track 2 (competition circuit):
+  ros2 launch line_follower_sim full_demo.launch.py track:=track2
+
+  # Run complete system with Waffle Pi on Track 1:
+  ros2 launch line_follower_sim full_demo.launch.py model:=waffle_pi track:=track1
+"""
+
+import os
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+
+
+def generate_launch_description():
+    pkg_share = get_package_share_directory('line_follower_sim')
+
+    model = LaunchConfiguration('model')
+    track = LaunchConfiguration('track')
+    use_rviz = LaunchConfiguration('use_rviz')
+
+    sim_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(pkg_share, 'launch', 'simulation.launch.py')
+        ),
+        launch_arguments={'model': model, 'track': track}.items(),
+    )
+
+    follower_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(pkg_share, 'launch', 'line_follower.launch.py')
+        ),
+        launch_arguments={'use_rviz': use_rviz}.items(),
+    )
+
+    return LaunchDescription([
+        DeclareLaunchArgument(
+            'model',
+            default_value='burger',
+            description='Robot model: "burger" or "waffle_pi"',
+        ),
+        DeclareLaunchArgument(
+            'track',
+            default_value='track1',
+            description='Track world to load: "track1" or "track2"',
+        ),
+        DeclareLaunchArgument(
+            'use_rviz',
+            default_value='true',
+            description='Launch RViz2 HUD alongside Gazebo',
+        ),
+        sim_launch,
+        follower_launch,
+    ])

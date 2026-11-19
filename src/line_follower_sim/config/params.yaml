@@ -1,0 +1,63 @@
+# ============================================================================
+# ROS 2 Line Follower Simulation - Master Parameter Configuration
+# Target Robot: TurtleBot3 Burger (Tilted Front Camera + LDS-01 LiDAR)
+# ============================================================================
+
+node_line_detector:
+  ros__parameters:
+    use_sim_time: true
+    camera_topic: "/camera/image_raw"
+
+    # Active color profile: "yellow" (OriginBot Gazebo style), "black" (indoor tape), or "custom"
+    color_preset: "yellow"
+
+    # Custom / Default Yellow Line HSV bounds (OpenCV Hue: 0-179, Sat: 0-255, Val: 0-255)
+    hsv_lower: [18, 90, 90]
+    hsv_upper: [38, 255, 255]
+
+    # Black Line on White Floor HSV preset (used automatically if color_preset == "black")
+    black_hsv_lower: [0, 0, 0]
+    black_hsv_upper: [180, 255, 65]
+
+    # Region of Interest (vertical slice of the 640x480 tilted camera frame)
+    roi_top_ratio: 0.40
+    roi_bottom_ratio: 0.98
+    lookahead_top_ratio: 0.18
+    lookahead_bottom_ratio: 0.40
+
+    # Minimum binary pixel mass (M00 / 255) to validate line presence
+    min_line_pixels: 400.0
+    publish_debug_image: true
+
+
+node_motion_controller:
+  ros__parameters:
+    use_sim_time: true
+
+    # PID Steering Gains for TurtleBot3 Burger (wheel_separation: 0.160m)
+    kp: 1.15
+    ki: 0.01
+    kd: 0.22
+    integral_max: 0.40
+
+    # Dynamic Adaptive Speed Profile
+    v_max: 0.20                 # Straightaway linear velocity (m/s)
+    v_min: 0.05                 # Tight-curve minimum linear velocity (m/s)
+    w_max: 1.80                 # Maximum angular velocity magnitude (rad/s)
+    curve_slowdown_gain: 0.85   # Attenuates linear.x as |error| increases
+
+    # Slew-Rate Acceleration Limiters (smooths torque transitions)
+    accel_linear_max: 0.45      # Max linear acceleration (m/s^2)
+    accel_angular_max: 4.00     # Max angular acceleration (rad/s^2)
+
+    # Lost-Line Recovery State Machine ('Last-Turn Memory' Search Spin)
+    lost_line_debounce_sec: 0.15
+    search_angular_speed: 0.60  # In-place search spin rate (rad/s)
+    search_timeout_sec: 3.0     # Fail-safe stop after 3.0 seconds without line
+
+    # Front LiDAR Sector Filter for Obstacle Halting (LDS-01 /scan)
+    enable_obstacle_stop: true
+    obstacle_front_angle_deg: 20.0   # Checks [-20 deg, +20 deg] front cone
+    obstacle_min_range: 0.08         # Ignore self-collisions < 0.08 m
+    obstacle_stop_distance: 0.40     # Halt when obstacle is within 0.40 m
+    obstacle_resume_distance: 0.48   # Resume tracking once cleared beyond 0.48 m
