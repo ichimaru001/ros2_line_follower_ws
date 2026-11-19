@@ -40,7 +40,11 @@ def _launch_world_and_spawn(context, *args, **kwargs):
     yaw_pose = LaunchConfiguration('yaw_pose').perform(context)
 
     # 1. Select World File
-    if track_choice in ('track2', 'track2_circuit', 'circuit', '2'):
+    if track_choice in ('track4', 'track4_hyper_extreme', 'hyper_extreme', 'hyper', '4'):
+        world_file = os.path.join(pkg_share, 'worlds', 'track4_hyper_extreme.world')
+    elif track_choice in ('track3', 'track3_extreme', 'extreme', '3'):
+        world_file = os.path.join(pkg_share, 'worlds', 'track3_extreme.world')
+    elif track_choice in ('track2', 'track2_circuit', 'circuit', '2'):
         world_file = os.path.join(pkg_share, 'worlds', 'track2_circuit.world')
     else:
         world_file = os.path.join(pkg_share, 'worlds', 'track1_simple.world')
@@ -138,7 +142,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'track',
             default_value='track1',
-            description='Track world: "track1" (oval loop) or "track2" (competition circuit)',
+            description='Track world: "track1" (oval), "track2" (circuit), "track3" (extreme), or "track4" (hyper extreme)',
         ),
         DeclareLaunchArgument(
             'use_sim_time',
