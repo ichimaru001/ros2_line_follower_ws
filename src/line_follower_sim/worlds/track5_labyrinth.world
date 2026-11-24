@@ -1,0 +1,4097 @@
+<?xml version="1.0" ?>
+<sdf version="1.6">
+  <world name="track5_labyrinth">
+    <light type="directional" name="sun">
+      <cast_shadows>false</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.85 0.85 0.85 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation>
+        <range>1000</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <scene>
+      <ambient>0.7 0.7 0.7 1</ambient>
+      <background>0.25 0.25 0.28 1</background>
+      <shadows>false</shadows>
+    </scene>
+
+    <physics type="ode">
+      <real_time_update_rate>1000.0</real_time_update_rate>
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1</real_time_factor>
+      <ode>
+        <solver>
+          <type>quick</type>
+          <iters>150</iters>
+          <precon_iters>0</precon_iters>
+          <sor>1.400000</sor>
+          <use_dynamic_moi_rescaling>1</use_dynamic_moi_rescaling>
+        </solver>
+        <constraints>
+          <cfm>0.00001</cfm>
+          <erp>0.2</erp>
+          <contact_max_correcting_vel>2000.000000</contact_max_correcting_vel>
+          <contact_surface_layer>0.01000</contact_surface_layer>
+        </constraints>
+      </ode>
+    </physics>
+
+    <!-- 18m x 18m High-Contrast Arena Floor + Yellow Overlapping Labyrinth -->
+    <model name="arena_track">
+      <static>true</static>
+      <link name="floor_link">
+        <collision name="floor_collision">
+          <pose>3.0 0.5 -0.025 0 0 0</pose>
+          <geometry>
+            <box><size>18.0 18.0 0.05</size></box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode><mu>100.0</mu><mu2>50.0</mu2></ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="floor_visual">
+          <pose>3.0 0.5 -0.002 0 0 0</pose>
+          <geometry>
+            <box><size>18.0 18.0 0.004</size></box>
+          </geometry>
+          <material>
+            <ambient>0.16 0.16 0.18 1</ambient>
+            <diffuse>0.18 0.18 0.20 1</diffuse>
+            <specular>0.05 0.05 0.05 1</specular>
+          </material>
+        </visual>
+        <!-- White Start/Finish Timing Line Marker -->
+        <visual name="start_marker">
+          <pose>0.0 0.0 0.001 0 0 0</pose>
+          <geometry>
+            <box><size>0.04 0.36 0.0015</size></box>
+          </geometry>
+          <material>
+            <ambient>0.9 0.9 0.9 1</ambient>
+            <diffuse>1.0 1.0 1.0 1</diffuse>
+          </material>
+        </visual>
+        <visual name="seg_000">
+          <pose>0.1080 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_001">
+          <pose>0.3240 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_002">
+          <pose>0.5400 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_003">
+          <pose>0.7560 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_004">
+          <pose>0.9720 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_005">
+          <pose>1.1880 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_006">
+          <pose>1.4040 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_007">
+          <pose>1.6200 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_008">
+          <pose>1.8360 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_009">
+          <pose>2.0520 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_010">
+          <pose>2.2680 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_011">
+          <pose>2.4840 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_012">
+          <pose>2.7000 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_013">
+          <pose>2.9160 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_014">
+          <pose>3.1320 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_015">
+          <pose>3.3480 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_016">
+          <pose>3.5640 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_017">
+          <pose>3.7800 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_018">
+          <pose>3.9960 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_019">
+          <pose>4.2120 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_020">
+          <pose>4.4280 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_021">
+          <pose>4.6440 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_022">
+          <pose>4.8600 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_023">
+          <pose>5.0760 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_024">
+          <pose>5.2920 0.0000 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2310 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_025">
+          <pose>5.4285 0.0037 0.0015 0 0 0.13090</pose>
+          <geometry><box><size>0.0824 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_026">
+          <pose>5.4835 0.0185 0.0015 0 0 0.39270</pose>
+          <geometry><box><size>0.0824 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_027">
+          <pose>5.5328 0.0470 0.0015 0 0 0.65450</pose>
+          <geometry><box><size>0.0824 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_028">
+          <pose>5.5730 0.0872 0.0015 0 0 0.91630</pose>
+          <geometry><box><size>0.0824 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_029">
+          <pose>5.6015 0.1365 0.0015 0 0 1.17810</pose>
+          <geometry><box><size>0.0824 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_030">
+          <pose>5.6163 0.1915 0.0015 0 0 1.43990</pose>
+          <geometry><box><size>0.0824 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_031">
+          <pose>5.6163 0.2485 0.0015 0 0 1.70170</pose>
+          <geometry><box><size>0.0824 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_032">
+          <pose>5.6015 0.3035 0.0015 0 0 1.96350</pose>
+          <geometry><box><size>0.0824 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_033">
+          <pose>5.5730 0.3528 0.0015 0 0 2.22529</pose>
+          <geometry><box><size>0.0824 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_034">
+          <pose>5.5328 0.3930 0.0015 0 0 2.48709</pose>
+          <geometry><box><size>0.0824 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_035">
+          <pose>5.4835 0.4215 0.0015 0 0 2.74889</pose>
+          <geometry><box><size>0.0824 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_036">
+          <pose>5.4285 0.4363 0.0015 0 0 3.01069</pose>
+          <geometry><box><size>0.0824 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_037">
+          <pose>5.2947 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_038">
+          <pose>5.0842 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_039">
+          <pose>4.8737 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_040">
+          <pose>4.6632 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_041">
+          <pose>4.4527 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_042">
+          <pose>4.2421 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_043">
+          <pose>4.0316 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_044">
+          <pose>3.8211 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_045">
+          <pose>3.6106 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_046">
+          <pose>3.4001 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_047">
+          <pose>3.1895 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_048">
+          <pose>2.9790 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_049">
+          <pose>2.7685 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_050">
+          <pose>2.5580 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_051">
+          <pose>2.3475 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_052">
+          <pose>2.1369 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_053">
+          <pose>1.9264 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_054">
+          <pose>1.7159 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_055">
+          <pose>1.5054 0.4400 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_056">
+          <pose>1.3708 0.4446 0.0015 0 0 2.98451</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_057">
+          <pose>1.3149 0.4628 0.0015 0 0 2.67035</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_058">
+          <pose>1.2674 0.4973 0.0015 0 0 2.35619</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_059">
+          <pose>1.2329 0.5448 0.0015 0 0 2.04204</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_060">
+          <pose>1.2148 0.6006 0.0015 0 0 1.72788</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_061">
+          <pose>1.2148 0.6594 0.0015 0 0 1.41372</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_062">
+          <pose>1.2329 0.7152 0.0015 0 0 1.09956</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_063">
+          <pose>1.2674 0.7627 0.0015 0 0 0.78540</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_064">
+          <pose>1.3149 0.7972 0.0015 0 0 0.47124</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_065">
+          <pose>1.3708 0.8154 0.0015 0 0 0.15708</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_066">
+          <pose>1.5054 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_067">
+          <pose>1.7159 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_068">
+          <pose>1.9264 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_069">
+          <pose>2.1369 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_070">
+          <pose>2.3475 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_071">
+          <pose>2.5580 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_072">
+          <pose>2.7685 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_073">
+          <pose>2.9790 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_074">
+          <pose>3.1895 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_075">
+          <pose>3.4001 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_076">
+          <pose>3.6106 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_077">
+          <pose>3.8211 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_078">
+          <pose>4.0316 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_079">
+          <pose>4.2421 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_080">
+          <pose>4.4527 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_081">
+          <pose>4.6632 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_082">
+          <pose>4.8737 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_083">
+          <pose>5.0842 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_084">
+          <pose>5.2947 0.8200 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_085">
+          <pose>5.4294 0.8246 0.0015 0 0 0.15708</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_086">
+          <pose>5.4852 0.8428 0.0015 0 0 0.47124</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_087">
+          <pose>5.5327 0.8773 0.0015 0 0 0.78540</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_088">
+          <pose>5.5672 0.9248 0.0015 0 0 1.09956</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_089">
+          <pose>5.5854 0.9806 0.0015 0 0 1.41372</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_090">
+          <pose>5.5854 1.0394 0.0015 0 0 1.72788</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_091">
+          <pose>5.5672 1.0952 0.0015 0 0 2.04204</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_092">
+          <pose>5.5327 1.1427 0.0015 0 0 2.35619</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_093">
+          <pose>5.4852 1.1772 0.0015 0 0 2.67035</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_094">
+          <pose>5.4294 1.1954 0.0015 0 0 2.98451</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_095">
+          <pose>5.2947 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_096">
+          <pose>5.0842 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_097">
+          <pose>4.8737 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_098">
+          <pose>4.6632 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_099">
+          <pose>4.4527 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_100">
+          <pose>4.2421 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_101">
+          <pose>4.0316 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_102">
+          <pose>3.8211 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_103">
+          <pose>3.6106 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_104">
+          <pose>3.4001 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_105">
+          <pose>3.1895 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_106">
+          <pose>2.9790 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_107">
+          <pose>2.7685 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_108">
+          <pose>2.5580 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_109">
+          <pose>2.3475 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_110">
+          <pose>2.1369 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_111">
+          <pose>1.9264 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_112">
+          <pose>1.7159 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_113">
+          <pose>1.5054 1.2000 0.0015 0 0 3.14159</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_114">
+          <pose>1.3708 1.2046 0.0015 0 0 2.98451</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_115">
+          <pose>1.3149 1.2228 0.0015 0 0 2.67035</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_116">
+          <pose>1.2674 1.2573 0.0015 0 0 2.35619</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_117">
+          <pose>1.2329 1.3048 0.0015 0 0 2.04204</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_118">
+          <pose>1.2148 1.3606 0.0015 0 0 1.72788</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_119">
+          <pose>1.2148 1.4194 0.0015 0 0 1.41372</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_120">
+          <pose>1.2329 1.4752 0.0015 0 0 1.09956</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_121">
+          <pose>1.2674 1.5227 0.0015 0 0 0.78540</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_122">
+          <pose>1.3149 1.5572 0.0015 0 0 0.47124</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_123">
+          <pose>1.3708 1.5754 0.0015 0 0 0.15708</pose>
+          <geometry><box><size>0.0844 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_124">
+          <pose>1.5054 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_125">
+          <pose>1.7159 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_126">
+          <pose>1.9264 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_127">
+          <pose>2.1369 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_128">
+          <pose>2.3475 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_129">
+          <pose>2.5580 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_130">
+          <pose>2.7685 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_131">
+          <pose>2.9790 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_132">
+          <pose>3.1895 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_133">
+          <pose>3.4001 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_134">
+          <pose>3.6106 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_135">
+          <pose>3.8211 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_136">
+          <pose>4.0316 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_137">
+          <pose>4.2421 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_138">
+          <pose>4.4527 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_139">
+          <pose>4.6632 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_140">
+          <pose>4.8737 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_141">
+          <pose>5.0842 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_142">
+          <pose>5.2947 1.5800 0.0015 0 0 0.00000</pose>
+          <geometry><box><size>0.2255 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_143">
+          <pose>5.4292 1.5764 0.0015 0 0 -0.12297</pose>
+          <geometry><box><size>0.0839 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_144">
+          <pose>5.4859 1.5622 0.0015 0 0 -0.36890</pose>
+          <geometry><box><size>0.0839 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_145">
+          <pose>5.5374 1.5346 0.0015 0 0 -0.61483</pose>
+          <geometry><box><size>0.0839 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_146">
+          <pose>5.5806 1.4953 0.0015 0 0 -0.86076</pose>
+          <geometry><box><size>0.0839 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_147">
+          <pose>5.6130 1.4466 0.0015 0 0 -1.10670</pose>
+          <geometry><box><size>0.0839 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_148">
+          <pose>5.6325 1.3916 0.0015 0 0 -1.35263</pose>
+          <geometry><box><size>0.0839 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_149">
+          <pose>5.6381 1.3334 0.0015 0 0 -1.59856</pose>
+          <geometry><box><size>0.0839 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_150">
+          <pose>5.6293 1.2756 0.0015 0 0 -1.84450</pose>
+          <geometry><box><size>0.0839 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_151">
+          <pose>5.6067 1.2217 0.0015 0 0 -2.09043</pose>
+          <geometry><box><size>0.0839 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_152">
+          <pose>5.5717 1.1749 0.0015 0 0 -2.33636</pose>
+          <geometry><box><size>0.0839 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_153">
+          <pose>5.5264 1.1381 0.0015 0 0 -2.58229</pose>
+          <geometry><box><size>0.0839 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_154">
+          <pose>5.4035 1.0768 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_155">
+          <pose>5.2077 0.9855 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_156">
+          <pose>5.0119 0.8942 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_157">
+          <pose>4.8161 0.8029 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_158">
+          <pose>4.6203 0.7116 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_159">
+          <pose>4.4245 0.6203 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_160">
+          <pose>4.2286 0.5290 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_161">
+          <pose>4.0328 0.4377 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_162">
+          <pose>3.8370 0.3464 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_163">
+          <pose>3.6412 0.2551 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_164">
+          <pose>3.4454 0.1637 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_165">
+          <pose>3.2496 0.0724 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_166">
+          <pose>3.0538 -0.0189 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_167">
+          <pose>2.8580 -0.1102 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_168">
+          <pose>2.6622 -0.2015 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_169">
+          <pose>2.4663 -0.2928 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_170">
+          <pose>2.2705 -0.3841 0.0015 0 0 -2.70526</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_171">
+          <pose>2.1505 -0.4427 0.0015 0 0 -2.61363</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_172">
+          <pose>2.1089 -0.4723 0.0015 0 0 -2.43037</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_173">
+          <pose>2.0735 -0.5090 0.0015 0 0 -2.24711</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_174">
+          <pose>2.0453 -0.5516 0.0015 0 0 -2.06385</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_175">
+          <pose>2.0254 -0.5985 0.0015 0 0 -1.88059</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_176">
+          <pose>2.0144 -0.6483 0.0015 0 0 -1.69733</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_177">
+          <pose>2.0126 -0.6993 0.0015 0 0 -1.51407</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_178">
+          <pose>2.0201 -0.7498 0.0015 0 0 -1.33081</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_179">
+          <pose>2.0367 -0.7980 0.0015 0 0 -1.14755</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_180">
+          <pose>2.0619 -0.8425 0.0015 0 0 -0.96429</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_181">
+          <pose>2.1414 -0.9410 0.0015 0 0 -0.87266</pose>
+          <geometry><box><size>0.2172 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_182">
+          <pose>2.2714 -1.0959 0.0015 0 0 -0.87266</pose>
+          <geometry><box><size>0.2172 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_183">
+          <pose>2.4014 -1.2507 0.0015 0 0 -0.87266</pose>
+          <geometry><box><size>0.2172 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_184">
+          <pose>2.5314 -1.4056 0.0015 0 0 -0.87266</pose>
+          <geometry><box><size>0.2172 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_185">
+          <pose>2.6613 -1.5605 0.0015 0 0 -0.87266</pose>
+          <geometry><box><size>0.2172 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_186">
+          <pose>2.7913 -1.7154 0.0015 0 0 -0.87266</pose>
+          <geometry><box><size>0.2172 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_187">
+          <pose>2.9213 -1.8703 0.0015 0 0 -0.87266</pose>
+          <geometry><box><size>0.2172 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_188">
+          <pose>3.0513 -2.0252 0.0015 0 0 -0.87266</pose>
+          <geometry><box><size>0.2172 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_189">
+          <pose>3.1812 -2.1801 0.0015 0 0 -0.87266</pose>
+          <geometry><box><size>0.2172 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_190">
+          <pose>3.3112 -2.3350 0.0015 0 0 -0.87266</pose>
+          <geometry><box><size>0.2172 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_191">
+          <pose>3.4412 -2.4899 0.0015 0 0 -0.87266</pose>
+          <geometry><box><size>0.2172 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_192">
+          <pose>3.5711 -2.6448 0.0015 0 0 -0.87266</pose>
+          <geometry><box><size>0.2172 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_193">
+          <pose>3.6562 -2.7418 0.0015 0 0 -0.77231</pose>
+          <geometry><box><size>0.0811 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_194">
+          <pose>3.6999 -2.7766 0.0015 0 0 -0.57160</pose>
+          <geometry><box><size>0.0811 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_195">
+          <pose>3.7497 -2.8019 0.0015 0 0 -0.37088</pose>
+          <geometry><box><size>0.0811 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_196">
+          <pose>3.8034 -2.8168 0.0015 0 0 -0.17017</pose>
+          <geometry><box><size>0.0811 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_197">
+          <pose>3.8591 -2.8207 0.0015 0 0 0.03054</pose>
+          <geometry><box><size>0.0811 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_198">
+          <pose>3.9145 -2.8135 0.0015 0 0 0.23126</pose>
+          <geometry><box><size>0.0811 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_199">
+          <pose>3.9673 -2.7953 0.0015 0 0 0.43197</pose>
+          <geometry><box><size>0.0811 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_200">
+          <pose>4.0154 -2.7669 0.0015 0 0 0.63268</pose>
+          <geometry><box><size>0.0811 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_201">
+          <pose>4.0568 -2.7296 0.0015 0 0 0.83339</pose>
+          <geometry><box><size>0.0811 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_202">
+          <pose>4.0900 -2.6847 0.0015 0 0 1.03411</pose>
+          <geometry><box><size>0.0811 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_203">
+          <pose>4.1502 -2.5624 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_204">
+          <pose>4.2417 -2.3661 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_205">
+          <pose>4.3333 -2.1697 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_206">
+          <pose>4.4249 -1.9733 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_207">
+          <pose>4.5164 -1.7770 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_208">
+          <pose>4.6080 -1.5806 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_209">
+          <pose>4.6996 -1.3842 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_210">
+          <pose>4.7911 -1.1879 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_211">
+          <pose>4.8827 -0.9915 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_212">
+          <pose>4.9743 -0.7951 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_213">
+          <pose>5.0658 -0.5988 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_214">
+          <pose>5.1574 -0.4024 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_215">
+          <pose>5.2490 -0.2060 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_216">
+          <pose>5.3406 -0.0097 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_217">
+          <pose>5.4321 0.1867 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_218">
+          <pose>5.5237 0.3831 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_219">
+          <pose>5.6153 0.5794 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_220">
+          <pose>5.7068 0.7758 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_221">
+          <pose>5.7984 0.9722 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_222">
+          <pose>5.8900 1.1685 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_223">
+          <pose>5.9815 1.3649 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_224">
+          <pose>6.0731 1.5613 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_225">
+          <pose>6.1647 1.7576 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_226">
+          <pose>6.2562 1.9540 0.0015 0 0 1.13446</pose>
+          <geometry><box><size>0.2317 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_227">
+          <pose>6.3097 2.0739 0.0015 0 0 1.23046</pose>
+          <geometry><box><size>0.0710 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_228">
+          <pose>6.3208 2.1183 0.0015 0 0 1.42244</pose>
+          <geometry><box><size>0.0710 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_229">
+          <pose>6.3232 2.1640 0.0015 0 0 1.61443</pose>
+          <geometry><box><size>0.0710 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_230">
+          <pose>6.3168 2.2094 0.0015 0 0 1.80642</pose>
+          <geometry><box><size>0.0710 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_231">
+          <pose>6.3019 2.2527 0.0015 0 0 1.99840</pose>
+          <geometry><box><size>0.0710 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_232">
+          <pose>6.2790 2.2923 0.0015 0 0 2.19039</pose>
+          <geometry><box><size>0.0710 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_233">
+          <pose>6.2489 2.3269 0.0015 0 0 2.38237</pose>
+          <geometry><box><size>0.0710 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_234">
+          <pose>6.2129 2.3551 0.0015 0 0 2.57436</pose>
+          <geometry><box><size>0.0710 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_235">
+          <pose>6.1720 2.3759 0.0015 0 0 2.76635</pose>
+          <geometry><box><size>0.0710 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_236">
+          <pose>6.1280 2.3885 0.0015 0 0 2.95833</pose>
+          <geometry><box><size>0.0710 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_237">
+          <pose>6.0307 2.3992 0.0015 0 0 3.05433</pose>
+          <geometry><box><size>0.1650 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_238">
+          <pose>5.8813 2.4123 0.0015 0 0 3.05433</pose>
+          <geometry><box><size>0.1650 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_239">
+          <pose>5.6173 2.4354 0.0015 0 0 3.05433</pose>
+          <geometry><box><size>0.1350 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_240">
+          <pose>5.4977 2.4459 0.0015 0 0 3.05433</pose>
+          <geometry><box><size>0.1350 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_241">
+          <pose>5.2387 2.4685 0.0015 0 0 3.05433</pose>
+          <geometry><box><size>0.1350 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_242">
+          <pose>5.1192 2.4790 0.0015 0 0 3.05433</pose>
+          <geometry><box><size>0.1350 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_243">
+          <pose>5.0388 2.4879 0.0015 0 0 2.96706</pose>
+          <geometry><box><size>0.0668 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_244">
+          <pose>4.9986 2.4986 0.0015 0 0 2.79253</pose>
+          <geometry><box><size>0.0668 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_245">
+          <pose>4.9608 2.5163 0.0015 0 0 2.61799</pose>
+          <geometry><box><size>0.0668 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_246">
+          <pose>4.9266 2.5402 0.0015 0 0 2.44346</pose>
+          <geometry><box><size>0.0668 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_247">
+          <pose>4.8972 2.5696 0.0015 0 0 2.26893</pose>
+          <geometry><box><size>0.0668 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_248">
+          <pose>4.8733 2.6038 0.0015 0 0 2.09440</pose>
+          <geometry><box><size>0.0668 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_249">
+          <pose>4.8557 2.6415 0.0015 0 0 1.91986</pose>
+          <geometry><box><size>0.0668 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_250">
+          <pose>4.8449 2.6818 0.0015 0 0 1.74533</pose>
+          <geometry><box><size>0.0668 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_251">
+          <pose>4.8412 2.7233 0.0015 0 0 1.57080</pose>
+          <geometry><box><size>0.0668 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_252">
+          <pose>4.8449 2.7648 0.0015 0 0 1.39626</pose>
+          <geometry><box><size>0.0668 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_253">
+          <pose>4.8744 2.8820 0.0015 0 0 1.30900</pose>
+          <geometry><box><size>0.2150 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_254">
+          <pose>4.9046 3.0081 0.0015 0 0 1.42403</pose>
+          <geometry><box><size>0.0847 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_255">
+          <pose>4.9065 3.0674 0.0015 0 0 1.65410</pose>
+          <geometry><box><size>0.0847 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_256">
+          <pose>4.8948 3.1255 0.0015 0 0 1.88416</pose>
+          <geometry><box><size>0.0847 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_257">
+          <pose>4.8702 3.1795 0.0015 0 0 2.11423</pose>
+          <geometry><box><size>0.0847 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_258">
+          <pose>4.8339 3.2263 0.0015 0 0 2.34429</pose>
+          <geometry><box><size>0.0847 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_259">
+          <pose>4.7879 3.2637 0.0015 0 0 2.57436</pose>
+          <geometry><box><size>0.0847 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_260">
+          <pose>4.7346 3.2896 0.0015 0 0 2.80443</pose>
+          <geometry><box><size>0.0847 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_261">
+          <pose>4.6767 3.3027 0.0015 0 0 3.03449</pose>
+          <geometry><box><size>0.0847 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_262">
+          <pose>4.6174 3.3022 0.0015 0 0 3.26456</pose>
+          <geometry><box><size>0.0847 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_263">
+          <pose>4.5598 3.2883 0.0015 0 0 3.49463</pose>
+          <geometry><box><size>0.0847 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_264">
+          <pose>4.5069 3.2615 0.0015 0 0 3.72469</pose>
+          <geometry><box><size>0.0847 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_265">
+          <pose>4.4000 3.1762 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_266">
+          <pose>4.2359 3.0386 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_267">
+          <pose>4.0718 2.9009 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_268">
+          <pose>3.9078 2.7632 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_269">
+          <pose>3.7437 2.6256 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_270">
+          <pose>3.5796 2.4879 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_271">
+          <pose>3.4156 2.3502 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_272">
+          <pose>3.2515 2.2126 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_273">
+          <pose>3.0874 2.0749 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_274">
+          <pose>2.9234 1.9372 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_275">
+          <pose>2.7593 1.7996 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_276">
+          <pose>2.5952 1.6619 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_277">
+          <pose>2.4312 1.5242 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_278">
+          <pose>2.2671 1.3866 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_279">
+          <pose>2.1030 1.2489 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_280">
+          <pose>1.9390 1.1112 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_281">
+          <pose>1.7749 0.9736 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_282">
+          <pose>1.6109 0.8359 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_283">
+          <pose>1.4468 0.6982 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_284">
+          <pose>1.2827 0.5606 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_285">
+          <pose>1.1187 0.4229 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_286">
+          <pose>0.9546 0.2852 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_287">
+          <pose>0.7905 0.1476 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_288">
+          <pose>0.6265 0.0099 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_289">
+          <pose>0.4624 -0.1278 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_290">
+          <pose>0.2983 -0.2654 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_291">
+          <pose>0.1343 -0.4031 0.0015 0 0 3.83972</pose>
+          <geometry><box><size>0.2292 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_292">
+          <pose>0.0342 -0.4901 0.0015 0 0 3.93135</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_293">
+          <pose>0.0017 -0.5295 0.0015 0 0 4.11461</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_294">
+          <pose>-0.0230 -0.5741 0.0015 0 0 4.29787</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_295">
+          <pose>-0.0392 -0.6225 0.0015 0 0 4.48113</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_296">
+          <pose>-0.0463 -0.6731 0.0015 0 0 4.66439</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_297">
+          <pose>-0.0441 -0.7240 0.0015 0 0 4.84765</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_298">
+          <pose>-0.0326 -0.7738 0.0015 0 0 5.03091</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_299">
+          <pose>-0.0122 -0.8205 0.0015 0 0 5.21417</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_300">
+          <pose>0.0163 -0.8629 0.0015 0 0 5.39743</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_301">
+          <pose>0.0521 -0.8992 0.0015 0 0 5.58069</pose>
+          <geometry><box><size>0.0762 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_302">
+          <pose>0.1598 -0.9776 0.0015 0 0 5.67232</pose>
+          <geometry><box><size>0.2304 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_303">
+          <pose>0.3363 -1.1011 0.0015 0 0 5.67232</pose>
+          <geometry><box><size>0.2304 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_304">
+          <pose>0.5127 -1.2246 0.0015 0 0 5.67232</pose>
+          <geometry><box><size>0.2304 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_305">
+          <pose>0.6891 -1.3482 0.0015 0 0 5.67232</pose>
+          <geometry><box><size>0.2304 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_306">
+          <pose>0.8656 -1.4717 0.0015 0 0 5.67232</pose>
+          <geometry><box><size>0.2304 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_307">
+          <pose>1.0420 -1.5953 0.0015 0 0 5.67232</pose>
+          <geometry><box><size>0.2304 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_308">
+          <pose>1.2184 -1.7188 0.0015 0 0 5.67232</pose>
+          <geometry><box><size>0.2304 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_309">
+          <pose>1.3949 -1.8423 0.0015 0 0 5.67232</pose>
+          <geometry><box><size>0.2304 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_310">
+          <pose>1.5713 -1.9659 0.0015 0 0 5.67232</pose>
+          <geometry><box><size>0.2304 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_311">
+          <pose>1.7477 -2.0894 0.0015 0 0 5.67232</pose>
+          <geometry><box><size>0.2304 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_312">
+          <pose>1.9242 -2.2130 0.0015 0 0 5.67232</pose>
+          <geometry><box><size>0.2304 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_313">
+          <pose>2.1006 -2.3365 0.0015 0 0 5.67232</pose>
+          <geometry><box><size>0.2304 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_314">
+          <pose>2.2770 -2.4600 0.0015 0 0 5.67232</pose>
+          <geometry><box><size>0.2304 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_315">
+          <pose>2.3894 -2.5354 0.0015 0 0 5.77149</pose>
+          <geometry><box><size>0.0804 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_316">
+          <pose>2.4399 -2.5575 0.0015 0 0 5.96982</pose>
+          <geometry><box><size>0.0804 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_317">
+          <pose>2.4939 -2.5692 0.0015 0 0 6.16815</pose>
+          <geometry><box><size>0.0804 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_318">
+          <pose>2.5490 -2.5701 0.0015 0 0 6.36649</pose>
+          <geometry><box><size>0.0804 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_319">
+          <pose>2.6033 -2.5601 0.0015 0 0 6.56482</pose>
+          <geometry><box><size>0.0804 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_320">
+          <pose>2.6545 -2.5396 0.0015 0 0 6.76315</pose>
+          <geometry><box><size>0.0804 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_321">
+          <pose>2.7007 -2.5094 0.0015 0 0 6.96148</pose>
+          <geometry><box><size>0.0804 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_322">
+          <pose>2.7400 -2.4707 0.0015 0 0 7.15982</pose>
+          <geometry><box><size>0.0804 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_323">
+          <pose>2.7709 -2.4250 0.0015 0 0 7.35815</pose>
+          <geometry><box><size>0.0804 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_324">
+          <pose>2.7922 -2.3741 0.0015 0 0 7.55648</pose>
+          <geometry><box><size>0.0804 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_325">
+          <pose>2.8031 -2.3200 0.0015 0 0 7.75482</pose>
+          <geometry><box><size>0.0804 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_326">
+          <pose>2.8058 -2.1832 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_327">
+          <pose>2.8058 -1.9648 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_328">
+          <pose>2.8058 -1.7463 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_329">
+          <pose>2.8058 -1.5279 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_330">
+          <pose>2.8058 -1.3094 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_331">
+          <pose>2.8058 -1.0910 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_332">
+          <pose>2.8058 -0.8726 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_333">
+          <pose>2.8058 -0.6541 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_334">
+          <pose>2.8058 -0.4357 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_335">
+          <pose>2.8058 -0.2172 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_336">
+          <pose>2.8058 0.0012 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_337">
+          <pose>2.8058 0.2197 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_338">
+          <pose>2.8058 0.4381 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_339">
+          <pose>2.8058 0.6566 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_340">
+          <pose>2.8058 0.8750 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_341">
+          <pose>2.8058 1.0935 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_342">
+          <pose>2.8058 1.3119 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_343">
+          <pose>2.8058 1.5303 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_344">
+          <pose>2.8058 1.7488 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_345">
+          <pose>2.8058 1.9672 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_346">
+          <pose>2.8058 2.1857 0.0015 0 0 7.85398</pose>
+          <geometry><box><size>0.2334 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_347">
+          <pose>2.8037 2.3223 0.0015 0 0 7.93252</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_348">
+          <pose>2.7951 2.3764 0.0015 0 0 8.08960</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_349">
+          <pose>2.7782 2.4284 0.0015 0 0 8.24668</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_350">
+          <pose>2.7533 2.4772 0.0015 0 0 8.40376</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_351">
+          <pose>2.7212 2.5215 0.0015 0 0 8.56084</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_352">
+          <pose>2.6824 2.5602 0.0015 0 0 8.71792</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_353">
+          <pose>2.6381 2.5924 0.0015 0 0 8.87500</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_354">
+          <pose>2.5894 2.6173 0.0015 0 0 9.03208</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_355">
+          <pose>2.5373 2.6342 0.0015 0 0 9.18916</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_356">
+          <pose>2.4832 2.6428 0.0015 0 0 9.34624</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_357">
+          <pose>2.3535 2.6449 0.0015 0 0 9.42478</pose>
+          <geometry><box><size>0.2197 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_358">
+          <pose>2.1489 2.6449 0.0015 0 0 9.42478</pose>
+          <geometry><box><size>0.2197 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_359">
+          <pose>1.9442 2.6449 0.0015 0 0 9.42478</pose>
+          <geometry><box><size>0.2197 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_360">
+          <pose>1.7396 2.6449 0.0015 0 0 9.42478</pose>
+          <geometry><box><size>0.2197 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_361">
+          <pose>1.5349 2.6449 0.0015 0 0 9.42478</pose>
+          <geometry><box><size>0.2197 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_362">
+          <pose>1.3302 2.6449 0.0015 0 0 9.42478</pose>
+          <geometry><box><size>0.2197 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_363">
+          <pose>1.1256 2.6449 0.0015 0 0 9.42478</pose>
+          <geometry><box><size>0.2197 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_364">
+          <pose>0.9209 2.6449 0.0015 0 0 9.42478</pose>
+          <geometry><box><size>0.2197 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_365">
+          <pose>0.7163 2.6449 0.0015 0 0 9.42478</pose>
+          <geometry><box><size>0.2197 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_366">
+          <pose>0.5116 2.6449 0.0015 0 0 9.42478</pose>
+          <geometry><box><size>0.2197 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_367">
+          <pose>0.3070 2.6449 0.0015 0 0 9.42478</pose>
+          <geometry><box><size>0.2197 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_368">
+          <pose>0.1023 2.6449 0.0015 0 0 9.42478</pose>
+          <geometry><box><size>0.2197 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_369">
+          <pose>-0.0274 2.6428 0.0015 0 0 9.50332</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_370">
+          <pose>-0.0815 2.6342 0.0015 0 0 9.66040</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_371">
+          <pose>-0.1335 2.6173 0.0015 0 0 9.81748</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_372">
+          <pose>-0.1823 2.5924 0.0015 0 0 9.97456</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_373">
+          <pose>-0.2266 2.5602 0.0015 0 0 10.13164</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_374">
+          <pose>-0.2653 2.5215 0.0015 0 0 10.28872</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_375">
+          <pose>-0.2975 2.4772 0.0015 0 0 10.44580</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_376">
+          <pose>-0.3224 2.4284 0.0015 0 0 10.60288</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_377">
+          <pose>-0.3393 2.3764 0.0015 0 0 10.75995</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_378">
+          <pose>-0.3478 2.3223 0.0015 0 0 10.91703</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_379">
+          <pose>-0.3500 2.1869 0.0015 0 0 10.99557</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_380">
+          <pose>-0.3500 1.9708 0.0015 0 0 10.99557</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_381">
+          <pose>-0.3500 1.7547 0.0015 0 0 10.99557</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_382">
+          <pose>-0.3500 1.5386 0.0015 0 0 10.99557</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_383">
+          <pose>-0.3500 1.3225 0.0015 0 0 10.99557</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_384">
+          <pose>-0.3500 1.1064 0.0015 0 0 10.99557</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_385">
+          <pose>-0.3500 0.8903 0.0015 0 0 10.99557</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_386">
+          <pose>-0.3500 0.6742 0.0015 0 0 10.99557</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_387">
+          <pose>-0.3500 0.4581 0.0015 0 0 10.99557</pose>
+          <geometry><box><size>0.2311 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_388">
+          <pose>-0.3478 0.3226 0.0015 0 0 11.07411</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_389">
+          <pose>-0.3393 0.2685 0.0015 0 0 11.23119</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_390">
+          <pose>-0.3224 0.2165 0.0015 0 0 11.38827</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_391">
+          <pose>-0.2975 0.1677 0.0015 0 0 11.54535</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_392">
+          <pose>-0.2653 0.1234 0.0015 0 0 11.70243</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_393">
+          <pose>-0.2266 0.0847 0.0015 0 0 11.85951</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_394">
+          <pose>-0.1823 0.0525 0.0015 0 0 12.01659</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_395">
+          <pose>-0.1335 0.0276 0.0015 0 0 12.17367</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_396">
+          <pose>-0.0815 0.0107 0.0015 0 0 12.33075</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+        <visual name="seg_397">
+          <pose>-0.0274 0.0022 0.0015 0 0 12.48783</pose>
+          <geometry><box><size>0.0799 0.1200 0.0020</size></box></geometry>
+          <material>
+            <ambient>0.95 0.80 0.02 1</ambient>
+            <diffuse>1.00 0.85 0.00 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+            <emissive>0.15 0.12 0.0 1</emissive>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Movable Red Obstacle Box (Parked Safely Off-Track for Optional LiDAR Halt Testing) -->
+    <model name="track_obstacle_box">
+      <static>false</static>
+      <pose>-1.80 0.00 0.125 0 0 0</pose>
+      <link name="box_link">
+        <inertial>
+          <mass>1.0</mass>
+          <inertia>
+            <ixx>0.008</ixx><ixy>0</ixy><ixz>0</ixz>
+            <iyy>0.008</iyy><iyz>0</iyz><izz>0.008</izz>
+          </inertia>
+        </inertial>
+        <collision name="box_collision">
+          <geometry><box><size>0.18 0.18 0.25</size></box></geometry>
+        </collision>
+        <visual name="box_visual">
+          <geometry><box><size>0.18 0.18 0.25</size></box></geometry>
+          <material>
+            <ambient>0.85 0.1 0.1 1</ambient>
+            <diffuse>0.95 0.15 0.15 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <gui fullscreen="0">
+      <camera name="user_camera">
+        <pose>-2.0 -2.0 6.5 0.0 0.95 0.65</pose>
+        <view_controller>orbit</view_controller>
+      </camera>
+    </gui>
+  </world>
+</sdf>
