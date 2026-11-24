@@ -8,11 +8,13 @@ Features:
   2. Dynamic Adaptive Linear Velocity:
          v_raw = clamp(v_max * (1.0 - curve_slowdown_gain * |e|), v_min, v_max)
   3. Slew-Rate Acceleration Limiter for smooth, slip-free torque transitions.
-  4. 4-State Autonomy State Machine:
-       - TRACKING        : Following the line with adaptive PID control.
-       - SEARCHING       : 'Last-Turn Memory' in-place rotation when line is lost.
-       - HALTED_OBSTACLE : Front LiDAR sector (+/-20 deg) detects obstacle < 0.45m.
-       - STOPPED         : Fail-safe timeout after >3.0s without line or sensor watchdog.
+  4. 6-State Autonomy State Machine:
+       - TRACKING          : Following the line with adaptive PID control.
+       - INTERSECTION_LOCK : (#3) Holds pre-crossing heading briefly across intersections.
+       - COASTING          : (#4) Coasts slowly forward across short broken-tape gaps.
+       - SEARCHING         : 'Last-Turn Memory' in-place rotation when line is lost.
+       - HALTED_OBSTACLE   : Front LiDAR sector (+/-20 deg) detects obstacle < stop_dist.
+       - STOPPED           : Fail-safe timeout after search_timeout without line.
   5. Odometry Lap Timer & Live Telemetry Publisher (/line_follower/status).
 """
 
@@ -31,6 +33,8 @@ from std_msgs.msg import Bool, Float32, String
 
 class MotionControllerNode(Node):
     STATE_TRACKING = 'TRACKING'
+    STATE_INTERSECTION_LOCK = 'INTERSECTION_LOCK'
+    STATE_COASTING = 'COASTING'
     STATE_SEARCHING = 'SEARCHING'
     STATE_HALTED_OBSTACLE = 'HALTED_OBSTACLE'
     STATE_STOPPED = 'STOPPED'
@@ -39,44 +43,68 @@ class MotionControllerNode(Node):
         super().__init__('node_motion_controller')
 
         # PID Parameters
-        self.declare_parameter('kp', 1.35)
-        self.declare_parameter('ki', 0.02)
-        self.declare_parameter('kd', 0.28)
-        self.declare_parameter('integral_max', 0.50)
+        self.declare_parameter('kp', 1.15)
+        self.declare_parameter('ki', 0.01)
+        self.declare_parameter('kd', 0.22)
+        self.declare_parameter('integral_max', 0.40)
 
         # Velocity & Adaptive Speed Parameters
-        self.declare_parameter('v_max', 0.22)
-        self.declare_parameter('v_min', 0.06)
-        self.declare_parameter('w_max', 1.60)
+        self.declare_parameter('v_max', 0.20)
+        self.declare_parameter('v_min', 0.05)
+        self.declare_parameter('w_max', 1.80)
         self.declare_parameter('curve_slowdown_gain', 0.85)
 
         # Slew-Rate Limiters
         self.declare_parameter('accel_linear_max', 0.45)
-        self.declare_parameter('accel_angular_max', 3.50)
+        self.declare_parameter('accel_angular_max', 4.00)
+
+        # Feature #3: Intersection Heading-Lock Parameters
+        self.declare_parameter('enable_intersection_lock', True)
+        self.declare_parameter('intersection_lock_sec', 0.45)
+        self.declare_parameter('intersection_cooldown_sec', 0.60)
+
+        # Feature #4: Broken-Tape Forward Coasting Parameters
+        self.declare_parameter('enable_broken_tape_coast', True)
+        self.declare_parameter('coast_duration_sec', 1.20)
+        self.declare_parameter('coast_speed', 0.14)
+        self.declare_parameter('coast_max_last_error', 0.45)
 
         # Lost-Line Recovery Parameters
         self.declare_parameter('lost_line_debounce_sec', 0.15)
-        self.declare_parameter('search_angular_speed', 0.55)
+        self.declare_parameter('search_angular_speed', 0.60)
         self.declare_parameter('search_timeout_sec', 3.0)
 
         # LiDAR Obstacle Detection Parameters
         self.declare_parameter('enable_obstacle_stop', True)
         self.declare_parameter('obstacle_front_angle_deg', 20.0)
-        self.declare_parameter('obstacle_min_range', 0.10)
-        self.declare_parameter('obstacle_stop_distance', 0.45)
-        self.declare_parameter('obstacle_resume_distance', 0.52)
+        self.declare_parameter('obstacle_min_range', 0.08)
+        self.declare_parameter('obstacle_stop_distance', 0.40)
+        self.declare_parameter('obstacle_resume_distance', 0.48)
 
         # Internal State Variables
         self.state = self.STATE_STOPPED
         self.line_detected = False
+        self.intersection_active = False
         self.current_error = 0.0
         self.last_error = 0.0
-        self.last_error_sign = 1.0  # +1.0 = line was right (turn CW), -1.0 = left (turn CCW)
+        self.last_error_sign = 1.0  # +1.0 = line right (CW), -1.0 = left (CCW)
         self.integral_error = 0.0
         self.derivative_filtered = 0.0
 
         self.last_vision_msg_time = None
         self.line_lost_start_time = None
+        self.search_start_time = None
+
+        # Intersection Lock State (#3)
+        self.intersection_lock_start = 0.0
+        self.intersection_lock_until = 0.0
+        self.intersection_cooldown_until = 0.0
+        self.locked_w = 0.0
+
+        # Broken-Tape Coast State (#4)
+        self.coast_end_time = 0.0
+        self.coast_attempted_for_loss = False
+        self.coast_w = 0.0
 
         # Obstacle State
         self.obstacle_detected = False
@@ -96,28 +124,26 @@ class MotionControllerNode(Node):
         self.lap_count = 0
         self.last_lap_duration = 0.0
 
-        # QoS for LiDAR /scan
         sensor_qos = QoSProfile(
             reliability=ReliabilityPolicy.BEST_EFFORT,
             history=HistoryPolicy.KEEP_LAST,
             depth=5
         )
 
-        # Publishers & Subscribers
         self.pub_cmd = self.create_publisher(Twist, '/cmd_vel', 10)
         self.pub_status = self.create_publisher(String, '/line_follower/status', 10)
 
         self.create_subscription(Float32, '/line/error', self.error_callback, 10)
         self.create_subscription(Bool, '/line/detected', self.detected_callback, 10)
+        self.create_subscription(Bool, '/line/intersection', self.intersection_callback, 10)
         self.create_subscription(LaserScan, '/scan', self.scan_callback, sensor_qos)
         self.create_subscription(Odometry, '/odom', self.odom_callback, 10)
 
-        # Control loop at 30 Hz (dt = 0.0333s)
         self.timer = self.create_timer(1.0 / 30.0, self.control_loop)
         self.status_log_counter = 0
 
         self.get_logger().info(
-            'MotionControllerNode initialized (30 Hz PID + Adaptive Speed + LiDAR Safety).'
+            'MotionControllerNode initialized (PID + Intersection Lock + Broken-Tape Coast + LiDAR Safety).'
         )
 
     def error_callback(self, msg: Float32):
@@ -136,6 +162,9 @@ class MotionControllerNode(Node):
                 self.line_lost_start_time = now
             self.line_detected = False
 
+    def intersection_callback(self, msg: Bool):
+        self.intersection_active = bool(msg.data)
+
     def scan_callback(self, msg: LaserScan):
         if not self.get_parameter('enable_obstacle_stop').value:
             self.obstacle_detected = False
@@ -150,7 +179,6 @@ class MotionControllerNode(Node):
         closest = float('inf')
         angle = msg.angle_min
         for r in msg.ranges:
-            # Normalize ray angle to [-pi, pi] where 0 is straight ahead
             norm_angle = math.atan2(math.sin(angle), math.cos(angle))
             if abs(norm_angle) <= cone_rad:
                 if not math.isinf(r) and not math.isnan(r) and r >= r_min:
@@ -160,7 +188,6 @@ class MotionControllerNode(Node):
 
         self.min_front_obstacle_dist = closest
 
-        # Hysteresis threshold to prevent chattering
         if self.obstacle_detected:
             if closest > resume_dist:
                 self.obstacle_detected = False
@@ -188,7 +215,6 @@ class MotionControllerNode(Node):
         self.total_distance += step_dist
         self.last_xy = (x, y)
 
-        # Detect lap completion when crossing within 0.30 m of start after >= 5.0 m driven
         dist_from_start = math.hypot(x - self.start_xy[0], y - self.start_xy[1])
         dist_this_lap = self.total_distance - self.lap_start_distance
         if dist_this_lap >= 5.0 and dist_from_start <= 0.30:
@@ -228,6 +254,76 @@ class MotionControllerNode(Node):
         self.last_w = 0.0
         self.pub_cmd.publish(Twist())
 
+    def _update_state_machine(self, now: float):
+        """Evaluate transitions across TRACKING, INTERSECTION_LOCK, COASTING, SEARCHING, and STOPPED."""
+        enable_inter_lock = bool(self.get_parameter('enable_intersection_lock').value)
+        inter_lock_sec = float(self.get_parameter('intersection_lock_sec').value)
+        inter_cooldown = float(self.get_parameter('intersection_cooldown_sec').value)
+
+        enable_coast = bool(self.get_parameter('enable_broken_tape_coast').value)
+        coast_sec = float(self.get_parameter('coast_duration_sec').value)
+        coast_max_err = float(self.get_parameter('coast_max_last_error').value)
+
+        debounce_sec = float(self.get_parameter('lost_line_debounce_sec').value)
+        search_timeout = float(self.get_parameter('search_timeout_sec').value)
+
+        # Handle active Intersection Lock (#3)
+        if self.state == self.STATE_INTERSECTION_LOCK:
+            min_elapsed = (now - self.intersection_lock_start) >= 0.20
+            if now < self.intersection_lock_until and not (min_elapsed and not self.intersection_active and self.line_detected):
+                return
+            self.intersection_cooldown_until = now + inter_cooldown
+
+        if (
+            enable_inter_lock
+            and self.state == self.STATE_TRACKING
+            and self.intersection_active
+            and now >= self.intersection_cooldown_until
+        ):
+            self.intersection_lock_start = now
+            self.intersection_lock_until = now + inter_lock_sec
+            self.locked_w = max(-0.25, min(0.25, 0.35 * self.last_w))
+            self.set_state(self.STATE_INTERSECTION_LOCK)
+            return
+
+        # Line is visible
+        if self.line_detected:
+            self.coast_attempted_for_loss = False
+            self.search_start_time = None
+            self.set_state(self.STATE_TRACKING)
+            return
+
+        # Line lost: evaluate debounce -> forward coast (#4) -> spin search -> stopped
+        lost_elapsed = (
+            (now - self.line_lost_start_time)
+            if self.line_lost_start_time is not None else 0.0
+        )
+        if lost_elapsed < debounce_sec and self.state == self.STATE_TRACKING:
+            return
+
+        if (
+            enable_coast
+            and not self.coast_attempted_for_loss
+            and abs(self.last_error) <= coast_max_err
+        ):
+            self.coast_attempted_for_loss = True
+            self.coast_end_time = now + coast_sec
+            self.coast_w = max(-0.20, min(0.20, 0.25 * self.last_w))
+            self.set_state(self.STATE_COASTING)
+            return
+
+        if self.state == self.STATE_COASTING and now < self.coast_end_time:
+            return
+
+        if self.state == self.STATE_STOPPED and self.search_start_time is not None:
+            return
+
+        if self.state != self.STATE_SEARCHING:
+            self.search_start_time = now
+            self.set_state(self.STATE_SEARCHING)
+        elif (now - self.search_start_time) > search_timeout:
+            self.set_state(self.STATE_STOPPED)
+
     def control_loop(self):
         now = time.monotonic()
         dt = max(1e-3, min(0.1, now - self.last_control_time))
@@ -247,34 +343,18 @@ class MotionControllerNode(Node):
             self.publish_telemetry(0.0, 0.0)
             return
 
-        # 3. Evaluate Line Presence vs Lost-Line Recovery
-        debounce_sec = float(self.get_parameter('lost_line_debounce_sec').value)
-        search_timeout = float(self.get_parameter('search_timeout_sec').value)
-
-        if self.line_detected:
-            self.set_state(self.STATE_TRACKING)
-        else:
-            lost_elapsed = (
-                (now - self.line_lost_start_time)
-                if self.line_lost_start_time is not None else 0.0
-            )
-            if lost_elapsed < debounce_sec and self.state == self.STATE_TRACKING:
-                # Brief glitch debounce: keep tracking with last error
-                pass
-            elif lost_elapsed <= search_timeout:
-                self.set_state(self.STATE_SEARCHING)
-            else:
-                self.set_state(self.STATE_STOPPED)
+        # 3. Advance State Machine
+        self._update_state_machine(now)
 
         # 4. Compute Velocity Commands per Active State
+        v_max = float(self.get_parameter('v_max').value)
+        v_min = float(self.get_parameter('v_min').value)
+
         if self.state == self.STATE_TRACKING:
             kp = float(self.get_parameter('kp').value)
             ki = float(self.get_parameter('ki').value)
             kd = float(self.get_parameter('kd').value)
             i_max = float(self.get_parameter('integral_max').value)
-
-            v_max = float(self.get_parameter('v_max').value)
-            v_min = float(self.get_parameter('v_min').value)
             w_max = float(self.get_parameter('w_max').value)
             slowdown = float(self.get_parameter('curve_slowdown_gain').value)
 
@@ -284,19 +364,23 @@ class MotionControllerNode(Node):
             self.derivative_filtered = 0.7 * self.derivative_filtered + 0.3 * raw_deriv
             self.last_error = e
 
-            # Positive e = line on RIGHT -> turn clockwise (negative angular.z)
             w_raw = -(kp * e + ki * self.integral_error + kd * self.derivative_filtered)
             w_target = max(-w_max, min(w_max, w_raw))
 
-            # Dynamic Adaptive Linear Speed: slows down smoothly on sharp turns
             speed_scale = max(0.0, 1.0 - slowdown * abs(e))
             v_target = max(v_min, min(v_max, v_min + (v_max - v_min) * speed_scale))
-
             v_cmd, w_cmd = self.apply_slew_rate(v_target, w_target, dt)
+
+        elif self.state == self.STATE_INTERSECTION_LOCK:
+            v_target = max(v_min, 0.80 * v_max)
+            v_cmd, w_cmd = self.apply_slew_rate(v_target, self.locked_w, dt)
+
+        elif self.state == self.STATE_COASTING:
+            coast_v = float(self.get_parameter('coast_speed').value)
+            v_cmd, w_cmd = self.apply_slew_rate(coast_v, self.coast_w, dt)
 
         elif self.state == self.STATE_SEARCHING:
             w_search = float(self.get_parameter('search_angular_speed').value)
-            # Rotate toward the side where the line was last observed
             w_target = -self.last_error_sign * w_search
             v_cmd, w_cmd = self.apply_slew_rate(0.0, w_target, dt)
 
@@ -325,7 +409,7 @@ class MotionControllerNode(Node):
         self.pub_status.publish(msg)
 
         self.status_log_counter += 1
-        if self.status_log_counter >= 60:  # Log every 2.0 seconds
+        if self.status_log_counter >= 60:
             self.status_log_counter = 0
             self.get_logger().info(msg.data)
 

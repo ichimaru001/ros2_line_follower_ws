@@ -29,6 +29,17 @@ node_line_detector:
     min_line_pixels: 400.0
     publish_debug_image: true
 
+    # Features #1 & #2: Sliding-Window Contour Locking & Intersection Rejection
+    # Set tracking_mode to "global_moments" to revert to legacy whole-ROI moments
+    tracking_mode: "sliding_window"
+    num_slices: 5
+    max_contour_jump_ratio: 0.35
+    intersection_width_ratio: 1.50
+    camera_height_m: 0.085
+    camera_pitch_rad: 0.4887
+    camera_hfov_rad: 1.0856
+    line_width_m: 0.12
+
 
 node_motion_controller:
   ros__parameters:
@@ -49,6 +60,17 @@ node_motion_controller:
     # Slew-Rate Acceleration Limiters (smooths torque transitions)
     accel_linear_max: 0.45      # Max linear acceleration (m/s^2)
     accel_angular_max: 4.00     # Max angular acceleration (rad/s^2)
+
+    # Feature #3: Intersection Heading-Lock (glides across X/90-deg crossings)
+    enable_intersection_lock: true
+    intersection_lock_sec: 0.45
+    intersection_cooldown_sec: 0.60
+
+    # Feature #4: Broken-Tape Forward Coasting (bridges short missing-tape gaps)
+    enable_broken_tape_coast: true
+    coast_duration_sec: 1.20
+    coast_speed: 0.14
+    coast_max_last_error: 0.45
 
     # Lost-Line Recovery State Machine ('Last-Turn Memory' Search Spin)
     lost_line_debounce_sec: 0.15
