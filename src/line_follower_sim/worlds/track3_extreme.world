@@ -2675,7 +2675,7 @@
     <!-- Movable Red Obstacle Box for Testing LiDAR Emergency Halt -->
     <model name="track_obstacle_box">
       <static>false</static>
-      <pose>1.50 1.50 0.125 0 0 0</pose>
+      <pose>-1.50 1.50 0.125 0 0 0</pose>
       <link name="box_link">
         <inertial>
           <mass>1.0</mass>

@@ -42,14 +42,14 @@
       </ode>
     </physics>
 
-    <!-- Expanded 16m x 16m High-Contrast Arena Floor + Yellow Track -->
+    <!-- Expanded 22m x 22m High-Contrast Arena Floor + Yellow Track -->
     <model name="arena_track">
       <static>true</static>
       <link name="floor_link">
         <collision name="floor_collision">
-          <pose>2.0 3.0 -0.025 0 0 0</pose>
+          <pose>2.0 4.5 -0.025 0 0 0</pose>
           <geometry>
-            <box><size>16.0 16.0 0.05</size></box>
+            <box><size>22.0 22.0 0.05</size></box>
           </geometry>
           <surface>
             <friction>
@@ -58,9 +58,9 @@
           </surface>
         </collision>
         <visual name="floor_visual">
-          <pose>2.0 3.0 -0.002 0 0 0</pose>
+          <pose>2.0 4.5 -0.002 0 0 0</pose>
           <geometry>
-            <box><size>16.0 16.0 0.004</size></box>
+            <box><size>22.0 22.0 0.004</size></box>
           </geometry>
           <material>
             <ambient>0.16 0.16 0.18 1</ambient>
@@ -5625,7 +5625,7 @@
     <!-- Movable Red Obstacle Box for Testing LiDAR Emergency Halt -->
     <model name="track_obstacle_box">
       <static>false</static>
-      <pose>1.80 0.0 0.125 0 0 0</pose>
+      <pose>-1.50 1.50 0.125 0 0 0</pose>
       <link name="box_link">
         <inertial>
           <mass>1.0</mass>
