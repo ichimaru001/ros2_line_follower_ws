@@ -27,6 +27,7 @@ def generate_launch_description():
     params_file = LaunchConfiguration('params_file')
     use_sim_time = LaunchConfiguration('use_sim_time')
     use_rviz = LaunchConfiguration('use_rviz')
+    enable_benchmark = LaunchConfiguration('enable_benchmark')
 
     detector_node = Node(
         package='line_follower_sim',
@@ -42,6 +43,15 @@ def generate_launch_description():
         name='node_motion_controller',
         output='screen',
         parameters=[params_file, {'use_sim_time': use_sim_time}],
+    )
+
+    benchmark_node = Node(
+        package='line_follower_sim',
+        executable='node_benchmark_logger',
+        name='node_benchmark_logger',
+        output='screen',
+        parameters=[params_file, {'use_sim_time': use_sim_time}],
+        condition=IfCondition(enable_benchmark),
     )
 
     rviz_node = Node(
@@ -70,7 +80,13 @@ def generate_launch_description():
             default_value='true',
             description='Launch RViz2 with the Line Follower HUD configuration',
         ),
+        DeclareLaunchArgument(
+            'enable_benchmark',
+            default_value='true',
+            description='Launch Automated Lap Benchmark Logger node',
+        ),
         detector_node,
         controller_node,
+        benchmark_node,
         rviz_node,
     ])

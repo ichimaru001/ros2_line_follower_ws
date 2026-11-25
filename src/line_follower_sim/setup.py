@@ -36,6 +36,7 @@ setup(
         'console_scripts': [
             'node_line_detector = line_follower_sim.node_line_detector:main',
             'node_motion_controller = line_follower_sim.node_motion_controller:main',
+            'node_benchmark_logger = line_follower_sim.node_benchmark_logger:main',
             'calibrate_hsv = line_follower_sim.calibrate_hsv:main',
         ],
     },

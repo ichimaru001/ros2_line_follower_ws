@@ -1,0 +1,2 @@
+record_type,lap_number,duration_sec,distance_m,avg_speed_mps,rmse_error,mae_error,max_error,detected_pct,intersection_locks,coasts,searches,avoidances
+TOTAL_SUMMARY,0,200.16,29.92,0.149,0.2502,0.1643,0.9093,87.1,63,1,1,3

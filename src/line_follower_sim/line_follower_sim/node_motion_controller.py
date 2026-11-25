@@ -8,12 +8,13 @@ Features:
   2. Dynamic Adaptive Linear Velocity:
          v_raw = clamp(v_max * (1.0 - curve_slowdown_gain * |e|), v_min, v_max)
   3. Slew-Rate Acceleration Limiter for smooth, slip-free torque transitions.
-  4. 6-State Autonomy State Machine:
+  4. 7-State Autonomy State Machine:
        - TRACKING          : Following the line with adaptive PID control.
        - INTERSECTION_LOCK : (#3) Holds pre-crossing heading briefly across intersections.
        - COASTING          : (#4) Coasts slowly forward across short broken-tape gaps.
+       - AVOIDING          : (#4b) Odometry + LiDAR guided obstacle bypass around obstacles.
        - SEARCHING         : 'Last-Turn Memory' in-place rotation when line is lost.
-       - HALTED_OBSTACLE   : Front LiDAR sector (+/-20 deg) detects obstacle < stop_dist.
+       - HALTED_OBSTACLE   : Halts when obstacle avoidance is disabled or blocked ahead.
        - STOPPED           : Fail-safe timeout after search_timeout without line.
   5. Odometry Lap Timer & Live Telemetry Publisher (/line_follower/status).
 """
@@ -31,13 +32,27 @@ from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Bool, Float32, String
 
 
+def _normalize_angle(angle: float) -> float:
+    """Wrap angle cleanly to [-pi, pi]."""
+    return math.atan2(math.sin(angle), math.cos(angle))
+
+
 class MotionControllerNode(Node):
     STATE_TRACKING = 'TRACKING'
     STATE_INTERSECTION_LOCK = 'INTERSECTION_LOCK'
     STATE_COASTING = 'COASTING'
+    STATE_AVOIDING = 'AVOIDING'
     STATE_SEARCHING = 'SEARCHING'
     STATE_HALTED_OBSTACLE = 'HALTED_OBSTACLE'
     STATE_STOPPED = 'STOPPED'
+
+    # Sub-phases for LiDAR Obstacle Bypass (STATE_AVOIDING)
+    AVOID_TURN_OUT = 'TURN_OUT'
+    AVOID_DRIVE_OUT = 'DRIVE_OUT'
+    AVOID_ALIGN_PASS = 'ALIGN_PASS'
+    AVOID_PASS_STRAIGHT = 'PASS_STRAIGHT'
+    AVOID_ALIGN_REJOIN = 'ALIGN_REJOIN'
+    AVOID_REJOIN_LINE = 'REJOIN_LINE'
 
     def __init__(self):
         super().__init__('node_motion_controller')
@@ -60,10 +75,11 @@ class MotionControllerNode(Node):
 
         # Feature #3: Intersection Heading-Lock Parameters
         self.declare_parameter('enable_intersection_lock', True)
-        self.declare_parameter('intersection_lock_sec', 0.45)
-        self.declare_parameter('intersection_cooldown_sec', 0.60)
+        self.declare_parameter('intersection_lock_sec', 0.40)
+        self.declare_parameter('intersection_cooldown_sec', 1.80)
+        self.declare_parameter('vision_watchdog_sec', 2.50)
 
-        # Feature #4: Broken-Tape Forward Coasting Parameters
+        # Broken-Tape Forward Coasting Parameters
         self.declare_parameter('enable_broken_tape_coast', True)
         self.declare_parameter('coast_duration_sec', 1.20)
         self.declare_parameter('coast_speed', 0.14)
@@ -74,12 +90,25 @@ class MotionControllerNode(Node):
         self.declare_parameter('search_angular_speed', 0.60)
         self.declare_parameter('search_timeout_sec', 3.0)
 
-        # LiDAR Obstacle Detection Parameters
+        # LiDAR Obstacle Halt & Bypass Parameters
         self.declare_parameter('enable_obstacle_stop', True)
+        self.declare_parameter('enable_obstacle_avoidance', True)
         self.declare_parameter('obstacle_front_angle_deg', 20.0)
         self.declare_parameter('obstacle_min_range', 0.08)
         self.declare_parameter('obstacle_stop_distance', 0.40)
         self.declare_parameter('obstacle_resume_distance', 0.48)
+
+        self.declare_parameter('avoid_turn_angle_rad', 0.78)   # ~45 deg turn out
+        self.declare_parameter('avoid_rejoin_angle_rad', 0.85) # ~49 deg rejoin angle
+        self.declare_parameter('avoid_lateral_dist', 0.34)     # m outward clearance
+        self.declare_parameter('avoid_pass_dist', 0.45)        # m parallel pass
+        self.declare_parameter('avoid_max_rejoin_dist', 1.40)  # m max search drive
+        self.declare_parameter('avoid_speed', 0.16)
+        self.declare_parameter('avoid_turn_speed', 1.15)
+        self.declare_parameter('avoid_rejoin_curve_w', 0.32)   # gentle arc back toward curved tracks
+        self.declare_parameter('avoid_emergency_dist', 0.22)
+        self.declare_parameter('avoid_timeout_sec', 30.0)
+        self.declare_parameter('avoid_cooldown_sec', 1.50)
 
         # Internal State Variables
         self.state = self.STATE_STOPPED
@@ -95,27 +124,35 @@ class MotionControllerNode(Node):
         self.line_lost_start_time = None
         self.search_start_time = None
 
-        # Intersection Lock State (#3)
+        # Intersection Lock State
         self.intersection_lock_start = 0.0
         self.intersection_lock_until = 0.0
         self.intersection_cooldown_until = 0.0
         self.locked_w = 0.0
 
-        # Broken-Tape Coast State (#4)
+        # Broken-Tape Coast State
         self.coast_end_time = 0.0
         self.coast_attempted_for_loss = False
         self.coast_w = 0.0
 
-        # Obstacle State
+        # Obstacle & Avoidance State
         self.obstacle_detected = False
         self.min_front_obstacle_dist = float('inf')
+        self.min_left_sector_dist = float('inf')
+        self.min_right_sector_dist = float('inf')
 
-        # Slew-rate State
-        self.last_v = 0.0
-        self.last_w = 0.0
-        self.last_control_time = time.monotonic()
+        self.avoid_phase = None
+        self.avoid_dir = 1.0  # +1.0 = bypass LEFT, -1.0 = bypass RIGHT
+        self.avoid_start_time = 0.0
+        self.avoid_entry_yaw = 0.0
+        self.avoid_phase_origin = (0.0, 0.0)
+        self.avoid_cooldown_until = 0.0
 
-        # Odometry & Lap Timing Telemetry
+        # Odometry Pose & Lap Telemetry
+        self.current_xy = (0.0, 0.0)
+        self.current_yaw = 0.0
+        self.odom_ready = False
+
         self.start_xy = None
         self.last_xy = None
         self.total_distance = 0.0
@@ -123,6 +160,11 @@ class MotionControllerNode(Node):
         self.lap_start_time = time.monotonic()
         self.lap_count = 0
         self.last_lap_duration = 0.0
+
+        # Slew-rate State
+        self.last_v = 0.0
+        self.last_w = 0.0
+        self.last_control_time = time.monotonic()
 
         sensor_qos = QoSProfile(
             reliability=ReliabilityPolicy.BEST_EFFORT,
@@ -143,7 +185,7 @@ class MotionControllerNode(Node):
         self.status_log_counter = 0
 
         self.get_logger().info(
-            'MotionControllerNode initialized (PID + Intersection Lock + Broken-Tape Coast + LiDAR Safety).'
+            'MotionControllerNode initialized (PID + Intersection Lock + Coasting + LiDAR Bypass).'
         )
 
     def error_callback(self, msg: Float32):
@@ -169,6 +211,8 @@ class MotionControllerNode(Node):
         if not self.get_parameter('enable_obstacle_stop').value:
             self.obstacle_detected = False
             self.min_front_obstacle_dist = float('inf')
+            self.min_left_sector_dist = float('inf')
+            self.min_right_sector_dist = float('inf')
             return
 
         cone_rad = math.radians(float(self.get_parameter('obstacle_front_angle_deg').value))
@@ -176,34 +220,57 @@ class MotionControllerNode(Node):
         stop_dist = float(self.get_parameter('obstacle_stop_distance').value)
         resume_dist = float(self.get_parameter('obstacle_resume_distance').value)
 
-        closest = float('inf')
+        closest_front = float('inf')
+        closest_left = float('inf')
+        closest_right = float('inf')
+
+        side_min_rad = math.radians(25.0)
+        side_max_rad = math.radians(105.0)
+
         angle = msg.angle_min
         for r in msg.ranges:
-            norm_angle = math.atan2(math.sin(angle), math.cos(angle))
-            if abs(norm_angle) <= cone_rad:
-                if not math.isinf(r) and not math.isnan(r) and r >= r_min:
-                    if r < closest:
-                        closest = r
+            if not math.isinf(r) and not math.isnan(r) and r >= r_min:
+                norm_angle = _normalize_angle(angle)
+                if abs(norm_angle) <= cone_rad:
+                    if r < closest_front:
+                        closest_front = r
+                elif side_min_rad <= norm_angle <= side_max_rad:
+                    if r < closest_left:
+                        closest_left = r
+                elif -side_max_rad <= norm_angle <= -side_min_rad:
+                    if r < closest_right:
+                        closest_right = r
             angle += msg.angle_increment
 
-        self.min_front_obstacle_dist = closest
+        self.min_front_obstacle_dist = closest_front
+        self.min_left_sector_dist = closest_left
+        self.min_right_sector_dist = closest_right
 
         if self.obstacle_detected:
-            if closest > resume_dist:
+            if closest_front > resume_dist:
                 self.obstacle_detected = False
-                self.get_logger().info(
-                    f'Obstacle cleared ({closest:.2f} m > {resume_dist:.2f} m). Resuming track.'
-                )
+                if self.state == self.STATE_HALTED_OBSTACLE:
+                    self.get_logger().info(
+                        f'Obstacle cleared ({closest_front:.2f} m > {resume_dist:.2f} m). Resuming track.'
+                    )
         else:
-            if closest <= stop_dist:
+            if closest_front <= stop_dist:
                 self.obstacle_detected = True
-                self.get_logger().warn(
-                    f'OBSTACLE DETECTED at {closest:.2f} m! Halting robot.'
-                )
+                if self.state != self.STATE_AVOIDING:
+                    self.get_logger().warn(
+                        f'OBSTACLE DETECTED at {closest_front:.2f} m! '
+                        f'(L={closest_left:.2f}m, R={closest_right:.2f}m)'
+                    )
 
     def odom_callback(self, msg: Odometry):
         x = msg.pose.pose.position.x
         y = msg.pose.pose.position.y
+        q = msg.pose.pose.orientation
+        siny_cosp = 2.0 * (q.w * q.z + q.x * q.y)
+        cosy_cosp = 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
+        self.current_yaw = math.atan2(siny_cosp, cosy_cosp)
+        self.current_xy = (x, y)
+        self.odom_ready = True
 
         if self.start_xy is None:
             self.start_xy = (x, y)
@@ -254,6 +321,144 @@ class MotionControllerNode(Node):
         self.last_w = 0.0
         self.pub_cmd.publish(Twist())
 
+    def _start_obstacle_avoidance(self, now: float):
+        """Initialize closed-loop LiDAR + odometry bypass around front obstacle."""
+        self.avoid_dir = 1.0 if self.min_left_sector_dist >= self.min_right_sector_dist else -1.0
+        side_label = 'LEFT' if self.avoid_dir > 0 else 'RIGHT'
+        self.avoid_entry_yaw = self.current_yaw
+        self.avoid_phase_origin = self.current_xy
+        self.avoid_start_time = now
+        self.avoid_phase = self.AVOID_TURN_OUT
+        self.set_state(self.STATE_AVOIDING)
+        self.get_logger().info(
+            f'Starting LiDAR obstacle bypass to {side_label} '
+            f'(L={self.min_left_sector_dist:.2f}m, R={self.min_right_sector_dist:.2f}m).'
+        )
+
+    def _step_obstacle_avoidance(self, now: float, dt: float):
+        """
+        Execute 4-step geometric bypass:
+          TURN_OUT -> DRIVE_OUT -> ALIGN_PASS -> PASS_STRAIGHT -> ALIGN_REJOIN -> REJOIN_LINE
+        Returns (v_cmd, w_cmd) or None if avoidance finished/aborted.
+        """
+        timeout = float(self.get_parameter('avoid_timeout_sec').value)
+        cooldown = float(self.get_parameter('avoid_cooldown_sec').value)
+        emerg_dist = float(self.get_parameter('avoid_emergency_dist').value)
+        resume_dist = float(self.get_parameter('obstacle_resume_distance').value)
+
+        turn_angle = float(self.get_parameter('avoid_turn_angle_rad').value)
+        rejoin_angle = float(self.get_parameter('avoid_rejoin_angle_rad').value)
+        lat_dist = float(self.get_parameter('avoid_lateral_dist').value)
+        pass_dist = float(self.get_parameter('avoid_pass_dist').value)
+        max_rejoin = float(self.get_parameter('avoid_max_rejoin_dist').value)
+        avoid_v = float(self.get_parameter('avoid_speed').value)
+        avoid_w = float(self.get_parameter('avoid_turn_speed').value)
+        rejoin_curve_w = float(self.get_parameter('avoid_rejoin_curve_w').value)
+
+        if (now - self.avoid_start_time) > timeout:
+            self.get_logger().warn('Obstacle avoidance timeout reached; switching to SEARCHING.')
+            self.avoid_cooldown_until = now + cooldown
+            self.coast_attempted_for_loss = True
+            self.last_error_sign = -self.avoid_dir
+            self.search_start_time = now
+            self.set_state(self.STATE_SEARCHING)
+            return None
+
+        # Emergency collision guard during straight/arc phases
+        if (
+            self.avoid_phase in (self.AVOID_DRIVE_OUT, self.AVOID_PASS_STRAIGHT, self.AVOID_REJOIN_LINE)
+            and self.min_front_obstacle_dist < emerg_dist
+        ):
+            self.publish_immediate_stop()
+            return 0.0, 0.0
+
+        phase_dist = math.hypot(
+            self.current_xy[0] - self.avoid_phase_origin[0],
+            self.current_xy[1] - self.avoid_phase_origin[1],
+        )
+        inner_side_dist = self.min_right_sector_dist if self.avoid_dir > 0 else self.min_left_sector_dist
+
+        if self.avoid_phase == self.AVOID_TURN_OUT:
+            turned_rad = _normalize_angle(self.current_yaw - self.avoid_entry_yaw) * self.avoid_dir
+            front_clear = self.min_front_obstacle_dist > resume_dist
+            if (turned_rad >= (turn_angle - 0.12) and front_clear) or turned_rad >= 1.90:
+                self.avoid_phase = self.AVOID_DRIVE_OUT
+                self.avoid_phase_origin = self.current_xy
+                return self.apply_slew_rate(avoid_v, 0.0, dt)
+            if turned_rad < (turn_angle - 0.12):
+                target_yaw = _normalize_angle(self.avoid_entry_yaw + self.avoid_dir * turn_angle)
+                yaw_err = _normalize_angle(target_yaw - self.current_yaw)
+                w_cmd = max(-avoid_w, min(avoid_w, 3.0 * yaw_err))
+            else:
+                # Reached nominal turn angle, but obstacle corner still in front cone: keep rotating clear!
+                w_cmd = self.avoid_dir * (0.75 * avoid_w)
+            return self.apply_slew_rate(0.0, w_cmd, dt)
+
+        if self.avoid_phase == self.AVOID_DRIVE_OUT:
+            if phase_dist >= lat_dist:
+                self.avoid_phase = self.AVOID_ALIGN_PASS
+                return self.apply_slew_rate(0.0, 0.0, dt)
+            return self.apply_slew_rate(avoid_v, 0.0, dt)
+
+        if self.avoid_phase == self.AVOID_ALIGN_PASS:
+            yaw_err = _normalize_angle(self.avoid_entry_yaw - self.current_yaw)
+            if abs(yaw_err) <= 0.12:
+                self.avoid_phase = self.AVOID_PASS_STRAIGHT
+                self.avoid_phase_origin = self.current_xy
+                return self.apply_slew_rate(avoid_v, 0.0, dt)
+            w_cmd = max(-avoid_w, min(avoid_w, 3.0 * yaw_err))
+            return self.apply_slew_rate(0.0, w_cmd, dt)
+
+        if self.avoid_phase == self.AVOID_PASS_STRAIGHT:
+            # Early rejoin if curved track bends back under the robot cleanly past the box
+            if (
+                phase_dist >= 0.25
+                and inner_side_dist > 0.28
+                and self.min_front_obstacle_dist > resume_dist
+                and self.line_detected
+                and abs(self.current_error) < 0.75
+            ):
+                self.get_logger().info('Obstacle bypassed (early curve rejoin); resuming TRACKING!')
+                self.avoid_cooldown_until = now + cooldown
+                self.coast_attempted_for_loss = False
+                self.search_start_time = None
+                self.set_state(self.STATE_TRACKING)
+                return None
+            if phase_dist >= pass_dist and inner_side_dist > 0.28:
+                self.avoid_phase = self.AVOID_ALIGN_REJOIN
+                return self.apply_slew_rate(0.0, 0.0, dt)
+            return self.apply_slew_rate(avoid_v, 0.0, dt)
+
+        if self.avoid_phase == self.AVOID_ALIGN_REJOIN:
+            target_yaw = _normalize_angle(self.avoid_entry_yaw - self.avoid_dir * rejoin_angle)
+            yaw_err = _normalize_angle(target_yaw - self.current_yaw)
+            if abs(yaw_err) <= 0.12:
+                self.avoid_phase = self.AVOID_REJOIN_LINE
+                self.avoid_phase_origin = self.current_xy
+                return self.apply_slew_rate(avoid_v, -self.avoid_dir * rejoin_curve_w, dt)
+            w_cmd = max(-avoid_w, min(avoid_w, 3.0 * yaw_err))
+            return self.apply_slew_rate(0.0, w_cmd, dt)
+
+        if self.avoid_phase == self.AVOID_REJOIN_LINE:
+            if self.line_detected and phase_dist >= 0.08:
+                self.get_logger().info('Obstacle bypassed; line re-acquired!')
+                self.avoid_cooldown_until = now + cooldown
+                self.coast_attempted_for_loss = False
+                self.search_start_time = None
+                self.set_state(self.STATE_TRACKING)
+                return None
+            if phase_dist >= max_rejoin:
+                self.get_logger().warn('Avoidance rejoin exceeded max distance; entering SEARCHING.')
+                self.avoid_cooldown_until = now + cooldown
+                self.coast_attempted_for_loss = True
+                self.last_error_sign = -self.avoid_dir
+                self.search_start_time = now
+                self.set_state(self.STATE_SEARCHING)
+                return None
+            return self.apply_slew_rate(avoid_v, -self.avoid_dir * rejoin_curve_w, dt)
+
+        return self.apply_slew_rate(0.0, 0.0, dt)
+
     def _update_state_machine(self, now: float):
         """Evaluate transitions across TRACKING, INTERSECTION_LOCK, COASTING, SEARCHING, and STOPPED."""
         enable_inter_lock = bool(self.get_parameter('enable_intersection_lock').value)
@@ -267,7 +472,6 @@ class MotionControllerNode(Node):
         debounce_sec = float(self.get_parameter('lost_line_debounce_sec').value)
         search_timeout = float(self.get_parameter('search_timeout_sec').value)
 
-        # Handle active Intersection Lock (#3)
         if self.state == self.STATE_INTERSECTION_LOCK:
             min_elapsed = (now - self.intersection_lock_start) >= 0.20
             if now < self.intersection_lock_until and not (min_elapsed and not self.intersection_active and self.line_detected):
@@ -286,14 +490,12 @@ class MotionControllerNode(Node):
             self.set_state(self.STATE_INTERSECTION_LOCK)
             return
 
-        # Line is visible
         if self.line_detected:
             self.coast_attempted_for_loss = False
             self.search_start_time = None
             self.set_state(self.STATE_TRACKING)
             return
 
-        # Line lost: evaluate debounce -> forward coast (#4) -> spin search -> stopped
         lost_elapsed = (
             (now - self.line_lost_start_time)
             if self.line_lost_start_time is not None else 0.0
@@ -329,21 +531,47 @@ class MotionControllerNode(Node):
         dt = max(1e-3, min(0.1, now - self.last_control_time))
         self.last_control_time = now
 
-        # 1. Highest Priority: LiDAR Obstacle Safety Halt
-        if self.obstacle_detected:
-            self.set_state(self.STATE_HALTED_OBSTACLE)
-            self.publish_immediate_stop()
-            self.publish_telemetry(0.0, 0.0)
-            return
-
-        # 2. Sensor Watchdog: Wait until camera detector is publishing
-        if self.last_vision_msg_time is None or (now - self.last_vision_msg_time) > 1.0:
+        # 1. Sensor Watchdog: Wait until camera detector is publishing (preserve active LiDAR bypass)
+        watchdog_sec = float(self.get_parameter('vision_watchdog_sec').value)
+        if self.last_vision_msg_time is None or (
+            self.state != self.STATE_AVOIDING and (now - self.last_vision_msg_time) > watchdog_sec
+        ):
             self.set_state(self.STATE_STOPPED)
             self.publish_immediate_stop()
             self.publish_telemetry(0.0, 0.0)
             return
 
-        # 3. Advance State Machine
+        # 2. Highest Priority: LiDAR Obstacle Avoidance or Safety Halt
+        enable_avoid = bool(self.get_parameter('enable_obstacle_avoidance').value)
+        if self.state == self.STATE_AVOIDING:
+            out = self._step_obstacle_avoidance(now, dt)
+            if out is not None:
+                v_cmd, w_cmd = out
+                cmd = Twist()
+                cmd.linear.x = float(v_cmd)
+                cmd.angular.z = float(w_cmd)
+                self.pub_cmd.publish(cmd)
+                self.publish_telemetry(v_cmd, w_cmd)
+                return
+        elif self.obstacle_detected:
+            if enable_avoid and self.odom_ready and now >= self.avoid_cooldown_until:
+                self._start_obstacle_avoidance(now)
+                out = self._step_obstacle_avoidance(now, dt)
+                if out is not None:
+                    v_cmd, w_cmd = out
+                    cmd = Twist()
+                    cmd.linear.x = float(v_cmd)
+                    cmd.angular.z = float(w_cmd)
+                    self.pub_cmd.publish(cmd)
+                    self.publish_telemetry(v_cmd, w_cmd)
+                    return
+            else:
+                self.set_state(self.STATE_HALTED_OBSTACLE)
+                self.publish_immediate_stop()
+                self.publish_telemetry(0.0, 0.0)
+                return
+
+        # 3. Advance Line-Tracking State Machine
         self._update_state_machine(now)
 
         # 4. Compute Velocity Commands per Active State
@@ -400,9 +628,10 @@ class MotionControllerNode(Node):
             f'{self.min_front_obstacle_dist:.2f}m'
             if self.min_front_obstacle_dist < 10.0 else 'CLEAR'
         )
+        state_str = f'{self.state}({self.avoid_phase})' if self.state == self.STATE_AVOIDING else self.state
         msg = String()
         msg.data = (
-            f'state={self.state} | v={v_cmd:.2f} m/s | w={w_cmd:+.2f} rad/s | '
+            f'state={state_str} | v={v_cmd:.2f} m/s | w={w_cmd:+.2f} rad/s | '
             f'err={self.current_error:+.3f} | obs={obs_str} | '
             f'dist={self.total_distance:.1f}m | laps={self.lap_count}'
         )

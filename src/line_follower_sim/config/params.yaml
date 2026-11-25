@@ -34,7 +34,7 @@ node_line_detector:
     tracking_mode: "sliding_window"
     num_slices: 5
     max_contour_jump_ratio: 0.35
-    intersection_width_ratio: 1.50
+    intersection_width_ratio: 1.85
     camera_height_m: 0.085
     camera_pitch_rad: 0.4887
     camera_hfov_rad: 1.0856
@@ -63,8 +63,9 @@ node_motion_controller:
 
     # Feature #3: Intersection Heading-Lock (glides across X/90-deg crossings)
     enable_intersection_lock: true
-    intersection_lock_sec: 0.45
-    intersection_cooldown_sec: 0.60
+    intersection_lock_sec: 0.40
+    intersection_cooldown_sec: 1.80
+    vision_watchdog_sec: 2.50
 
     # Feature #4: Broken-Tape Forward Coasting (bridges short missing-tape gaps)
     enable_broken_tape_coast: true
@@ -77,9 +78,31 @@ node_motion_controller:
     search_angular_speed: 0.60  # In-place search spin rate (rad/s)
     search_timeout_sec: 3.0     # Fail-safe stop after 3.0 seconds without line
 
-    # Front LiDAR Sector Filter for Obstacle Halting (LDS-01 /scan)
+    # Front LiDAR Sector Filter & Obstacle Bypass (LDS-01 /scan)
     enable_obstacle_stop: true
+    enable_obstacle_avoidance: true  # Steers around obstacle instead of halting indefinitely
     obstacle_front_angle_deg: 20.0   # Checks [-20 deg, +20 deg] front cone
     obstacle_min_range: 0.08         # Ignore self-collisions < 0.08 m
-    obstacle_stop_distance: 0.40     # Halt when obstacle is within 0.40 m
-    obstacle_resume_distance: 0.48   # Resume tracking once cleared beyond 0.48 m
+    obstacle_stop_distance: 0.40     # Trigger halt/bypass when obstacle is within 0.40 m
+    obstacle_resume_distance: 0.48   # Clear threshold beyond 0.48 m
+
+    avoid_turn_angle_rad: 0.78       # ~45 deg outward turn
+    avoid_rejoin_angle_rad: 0.85     # ~49 deg cut-back toward line
+    avoid_lateral_dist: 0.34         # Outward clearance distance (m)
+    avoid_pass_dist: 0.45            # Parallel pass distance beside box (m)
+    avoid_max_rejoin_dist: 1.40      # Max rejoin travel before falling back to SEARCHING (m)
+    avoid_speed: 0.16
+    avoid_turn_speed: 1.15
+    avoid_rejoin_curve_w: 0.32       # Gentle rejoin arc toward curved tracks
+    avoid_emergency_dist: 0.22
+    avoid_timeout_sec: 30.0
+    avoid_cooldown_sec: 1.50
+
+
+node_benchmark_logger:
+  ros__parameters:
+    use_sim_time: true
+    run_label: "line_follower_run"
+    min_lap_distance: 5.0
+    lap_radius: 0.35
+    save_csv: true

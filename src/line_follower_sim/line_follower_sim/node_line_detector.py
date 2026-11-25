@@ -58,7 +58,7 @@ class LineDetectorNode(Node):
         self.declare_parameter('tracking_mode', 'sliding_window')
         self.declare_parameter('num_slices', 5)
         self.declare_parameter('max_contour_jump_ratio', 0.35)
-        self.declare_parameter('intersection_width_ratio', 1.50)
+        self.declare_parameter('intersection_width_ratio', 1.85)
         self.declare_parameter('camera_height_m', 0.085)
         self.declare_parameter('camera_pitch_rad', 0.4887)
         self.declare_parameter('camera_hfov_rad', 1.0856)
@@ -161,6 +161,7 @@ class LineDetectorNode(Node):
         accepted = []       # (cx, cy, bw, area)
         slice_debug = []    # (cx, cy, bw, is_intersection)
         intersection_hits = 0
+        full_bar_hit = False
         total_area = 0.0
 
         # Climb bottom-to-top so closest bumper strip anchors upper strips
@@ -178,15 +179,17 @@ class LineDetectorNode(Node):
             total_area += sum(c[3] for c in candidates)
             w_exp = self.expected_line_width_px(y_mid, w, h)
 
-            # Separate normal line strips from widened crossing blobs (upper slices avoid close-bumper FOV saturation)
+            # Separate normal line strips from widened crossing blobs (upper-mid slices avoid curve false positives)
             normal_cands = []
             wide_cands = []
-            check_inter = y_mid < 0.78 * h
+            check_inter = y_mid < 0.68 * h
             for cand in candidates:
                 cx, cy_loc, bw, area = cand
-                is_wide = check_inter and ((bw > width_ratio * w_exp) or (bw >= 0.85 * w))
+                is_wide = check_inter and ((bw > width_ratio * w_exp) or (bw >= 0.90 * w))
                 if is_wide:
                     wide_cands.append(cand)
+                    if bw >= 0.90 * w:
+                        full_bar_hit = True
                 else:
                     normal_cands.append(cand)
 
@@ -211,22 +214,20 @@ class LineDetectorNode(Node):
             slice_debug.append((cx, cy_abs, bw, False))
             anchor_x = cx
 
-        # Lookahead contour selection locked to upper primary anchor
+        # Lookahead contour selection locked to upper primary anchor (filter wide blobs without locking early)
         cx_look = None
         cy_look = None
         look_cands = self._extract_strip_candidates(mask[look_top:look_bot, :], max(30.0, 0.25 * min_pixels))
         if look_cands:
             w_exp_look = self.expected_line_width_px(0.5 * (look_top + look_bot), w, h)
-            non_wide_look = [c for c in look_cands if c[2] <= width_ratio * w_exp_look and c[2] < 0.86 * w]
-            if len(look_cands) > len(non_wide_look):
-                intersection_hits += 1
+            non_wide_look = [c for c in look_cands if c[2] <= width_ratio * w_exp_look and c[2] < 0.90 * w]
             if non_wide_look:
                 best_look = min(non_wide_look, key=lambda c: abs(c[0] - anchor_x))
                 cx_look = best_look[0]
                 cy_look = look_top + best_look[1]
 
         # Compute final tracked centroid
-        is_intersection = intersection_hits >= 1
+        is_intersection = full_bar_hit or (intersection_hits >= 2)
         cx_primary = None
         cy_primary = None
 
