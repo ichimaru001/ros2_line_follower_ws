@@ -32,7 +32,7 @@ class BenchmarkLoggerNode(Node):
     CSV_HEADERS = [
         'track', 'record_type', 'lap_number', 'duration_sec', 'distance_m',
         'avg_speed_mps', 'rmse_error', 'mae_error', 'max_error',
-        'detected_pct', 'intersection_locks', 'coasts', 'searches', 'avoidances'
+        'detected_pct', 'intersection_locks', 'coasts', 'searches', 'avoidances', 'station_stops'
     ]
 
     def __init__(self):
@@ -99,6 +99,7 @@ class BenchmarkLoggerNode(Node):
             'coasts': 0,
             'searches': 0,
             'avoidances': 0,
+            'station_stops': 0,
         }
 
     def status_callback(self, msg: String):
@@ -113,6 +114,7 @@ class BenchmarkLoggerNode(Node):
                 'COASTING': 'coasts',
                 'SEARCHING': 'searches',
                 'AVOIDING': 'avoidances',
+                'STATION_STOP': 'station_stops',
             }
             stat_key = key_map.get(new_state)
             if stat_key:
@@ -195,6 +197,7 @@ class BenchmarkLoggerNode(Node):
             'coasts': bucket['coasts'],
             'searches': bucket['searches'],
             'avoidances': bucket['avoidances'],
+            'station_stops': bucket['station_stops'],
         }
 
     def publish_summary(self):
@@ -205,7 +208,7 @@ class BenchmarkLoggerNode(Node):
             f'track={self.track_name} | laps={self.lap_count} | dist={row["distance_m"]}m | '
             f'v_avg={row["avg_speed_mps"]}m/s | RMSE={row["rmse_error"]} | MAE={row["mae_error"]} | '
             f'det={row["detected_pct"]}% | locks={row["intersection_locks"]} coasts={row["coasts"]} '
-            f'searches={row["searches"]} avoids={row["avoidances"]}'
+            f'searches={row["searches"]} avoids={row["avoidances"]} stops={row["station_stops"]}'
         )
         self.pub_benchmark.publish(msg)
 

@@ -30,7 +30,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from geometry_msgs.msg import Point, Vector3
 from sensor_msgs.msg import Image
-from std_msgs.msg import Bool, Float32
+from std_msgs.msg import Bool, Float32, String
 from cv_bridge import CvBridge, CvBridgeError
 
 
@@ -76,6 +76,19 @@ class LineDetectorNode(Node):
         self.declare_parameter('bev_inter_width_ratio', 2.35)
         self.declare_parameter('bev_max_slice_step_ratio', 0.15)
 
+        # Multi-Color Junction Decision Markers
+        self.declare_parameter('markers_enabled', True)
+        self.declare_parameter('marker_green_lower', [45, 90, 80])
+        self.declare_parameter('marker_green_upper', [85, 255, 255])
+        self.declare_parameter('marker_blue_lower', [100, 90, 80])
+        self.declare_parameter('marker_blue_upper', [130, 255, 255])
+        self.declare_parameter('marker_red_lower1', [0, 120, 90])
+        self.declare_parameter('marker_red_upper1', [10, 255, 255])
+        self.declare_parameter('marker_red_lower2', [170, 120, 90])
+        self.declare_parameter('marker_red_upper2', [180, 255, 255])
+        self.declare_parameter('marker_min_pixels', 600.0)
+        self.declare_parameter('marker_bias_sec', 3.0)
+
         self.bridge = CvBridge()
         self.morph_kernel = np.ones((5, 5), np.uint8)
 
@@ -86,6 +99,8 @@ class LineDetectorNode(Node):
         self.prev_bev_time = 0.0
         self.filt_y_cte_m = 0.0
         self.filt_psi_rad = 0.0
+        self.active_turn_bias = None
+        self.active_turn_bias_until = 0.0
 
         # Cached IPM Homography Matrix
         self._ipm_cache_key = None
@@ -112,6 +127,7 @@ class LineDetectorNode(Node):
         self.pub_lookahead = self.create_publisher(Point, '/line/lookahead_point', 10)
         self.pub_detected = self.create_publisher(Bool, '/line/detected', 10)
         self.pub_intersection = self.create_publisher(Bool, '/line/intersection', 10)
+        self.pub_marker = self.create_publisher(String, '/line/marker', 10)
         self.pub_debug = self.create_publisher(Image, '/line/debug_image', 10)
 
         self.get_logger().info(
@@ -231,7 +247,52 @@ class LineDetectorNode(Node):
             candidates.append((cx, cy, float(bw), float(area)))
         return candidates
 
-    def _track_bev_sliding_window(self, mask: np.ndarray):
+    def _detect_floor_marker(self, hsv: np.ndarray):
+        """
+        Detect GREEN (turn left), BLUE (turn right), or RED (station stop) floor markers
+        in the lower camera zone directly ahead of the bumper.
+        Returns (marker_label, full_frame_marker_mask).
+        """
+        h, w, _ = hsv.shape
+        y0 = int(0.52 * h)
+        y1 = int(0.94 * h)
+        roi_hsv = hsv[y0:y1, :]
+        min_px = float(self.get_parameter('marker_min_pixels').value)
+
+        g_lo = np.array(self.get_parameter('marker_green_lower').value, dtype=np.uint8)
+        g_hi = np.array(self.get_parameter('marker_green_upper').value, dtype=np.uint8)
+        b_lo = np.array(self.get_parameter('marker_blue_lower').value, dtype=np.uint8)
+        b_hi = np.array(self.get_parameter('marker_blue_upper').value, dtype=np.uint8)
+        r1_lo = np.array(self.get_parameter('marker_red_lower1').value, dtype=np.uint8)
+        r1_hi = np.array(self.get_parameter('marker_red_upper1').value, dtype=np.uint8)
+        r2_lo = np.array(self.get_parameter('marker_red_lower2').value, dtype=np.uint8)
+        r2_hi = np.array(self.get_parameter('marker_red_upper2').value, dtype=np.uint8)
+
+        g_cnt = cv2.countNonZero(cv2.inRange(roi_hsv, g_lo, g_hi))
+        b_cnt = cv2.countNonZero(cv2.inRange(roi_hsv, b_lo, b_hi))
+        r_cnt = (
+            cv2.countNonZero(cv2.inRange(roi_hsv, r1_lo, r1_hi))
+            + cv2.countNonZero(cv2.inRange(roi_hsv, r2_lo, r2_hi))
+        )
+
+        counts = {
+            'GREEN_LEFT': g_cnt,
+            'BLUE_RIGHT': b_cnt,
+            'RED_STOP': r_cnt,
+        }
+        best_label, best_cnt = max(counts.items(), key=lambda kv: kv[1])
+        if best_cnt < min_px:
+            return 'NONE', None
+
+        if best_label == 'GREEN_LEFT':
+            full_mask = cv2.inRange(hsv, g_lo, g_hi)
+        elif best_label == 'BLUE_RIGHT':
+            full_mask = cv2.inRange(hsv, b_lo, b_hi)
+        else:
+            full_mask = cv2.bitwise_or(cv2.inRange(hsv, r1_lo, r1_hi), cv2.inRange(hsv, r2_lo, r2_hi))
+        return best_label, full_mask
+
+    def _track_bev_sliding_window(self, mask: np.ndarray, turn_bias: str = None):
         """
         Feature #1: Metric Bird's-Eye View Sliding-Window Contour Tracker.
         Warps binary mask to top-down metric plane, rejects crossing bars cleanly using
@@ -303,11 +364,22 @@ class LineDetectorNode(Node):
                 continue
 
             pred_bx = anchor_bx + (expected_dx if accepted_bev else 0.0)
-            best = min(normal_cands, key=lambda c: abs(c[0] - pred_bx))
+            fork_override = False
+            if turn_bias in ('LEFT', 'RIGHT') and X_mid >= 0.18 and len(normal_cands) >= 2:
+                # Active marker turn bias: pick leftmost (min bx) or rightmost (max bx) branch at fork
+                best = (
+                    min(normal_cands, key=lambda c: c[0])
+                    if turn_bias == 'LEFT'
+                    else max(normal_cands, key=lambda c: c[0])
+                )
+                fork_override = True
+            else:
+                best = min(normal_cands, key=lambda c: abs(c[0] - pred_bx))
+
             if anchor_valid and not accepted_bev and abs(best[0] - anchor_bx) > jump_limit:
                 slice_debug.append((best[0], y0 + best[1], True))
                 continue
-            if accepted_bev and abs(best[0] - pred_bx) > max_step_px:
+            if accepted_bev and not fork_override and abs(best[0] - pred_bx) > max_step_px:
                 # Reject upper crossing/fork branches jumping sideways off the tracked lane
                 slice_debug.append((best[0], y0 + best[1], True))
                 continue
@@ -321,7 +393,7 @@ class LineDetectorNode(Node):
             slice_debug.append((bx, by_abs, False))
             anchor_bx = bx
 
-        is_intersection = full_bar_hit or (intersection_hits >= 2)
+        is_intersection = (not turn_bias) and (full_bar_hit or (intersection_hits >= 2))
         half_w = float(self.get_parameter('bev_half_width_m').value)
 
         y_cte_m = 0.0
@@ -571,8 +643,28 @@ class LineDetectorNode(Node):
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, self.morph_kernel)
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, self.morph_kernel)
 
+        # Multi-color junction marker detection (GREEN_LEFT / BLUE_RIGHT / RED_STOP)
+        now = time.monotonic()
+        marker_label = 'NONE'
+        if bool(self.get_parameter('markers_enabled').value):
+            marker_label, marker_mask = self._detect_floor_marker(hsv)
+            if marker_mask is not None:
+                # Merge colored floor pad into path mask so robot tracks continuously across marker pads
+                mask = cv2.bitwise_or(mask, marker_mask)
+            bias_sec = float(self.get_parameter('marker_bias_sec').value)
+            if marker_label == 'GREEN_LEFT':
+                self.active_turn_bias = 'LEFT'
+                self.active_turn_bias_until = now + bias_sec
+            elif marker_label == 'BLUE_RIGHT':
+                self.active_turn_bias = 'RIGHT'
+                self.active_turn_bias_until = now + bias_sec
+
+        turn_bias = self.active_turn_bias if now < self.active_turn_bias_until else None
+
         detected_msg = Bool()
         inter_msg = Bool()
+        marker_msg = String()
+        marker_msg.data = marker_label
         error_msg = Float32()
         pose_err_msg = Vector3()
         look_msg = Point()
@@ -581,7 +673,7 @@ class LineDetectorNode(Node):
         cam_result = None
 
         if ipm_enabled and mode != 'global_moments':
-            bev_data = self._track_bev_sliding_window(mask)
+            bev_data = self._track_bev_sliding_window(mask, turn_bias=turn_bias)
             detected_msg.data = bool(bev_data['detected'])
             inter_msg.data = bool(bev_data['intersection'])
             error_msg.data = float(bev_data['error'])
@@ -622,6 +714,7 @@ class LineDetectorNode(Node):
 
         self.pub_detected.publish(detected_msg)
         self.pub_intersection.publish(inter_msg)
+        self.pub_marker.publish(marker_msg)
         if detected_msg.data:
             self.pub_error.publish(error_msg)
             self.pub_pose_error.publish(pose_err_msg)
@@ -643,6 +736,8 @@ class LineDetectorNode(Node):
                 bev_data=bev_data,
                 preset_name=preset_name,
                 hud_mode=hud_mode,
+                marker_label=marker_label,
+                turn_bias=turn_bias,
             )
             try:
                 debug_msg = self.bridge.cv2_to_imgmsg(debug_frame, encoding='bgr8')
@@ -654,7 +749,7 @@ class LineDetectorNode(Node):
     def render_hud(
         self, frame, mask, roi_top, roi_bot, look_top, look_bot,
         detected, intersection, error, pixel_area, cam_result, bev_data,
-        preset_name, hud_mode
+        preset_name, hud_mode, marker_label='NONE', turn_bias=None
     ):
         """Draw diagnostic overlays, ROI zones, BEV picture-in-picture, and telemetry banner."""
         hud = frame.copy()
@@ -735,6 +830,14 @@ class LineDetectorNode(Node):
             hud, f'STATUS: {status_text}', (12, 24),
             cv2.FONT_HERSHEY_SIMPLEX, 0.65, status_color, 2
         )
+        if marker_label != 'NONE' or turn_bias is not None:
+            badge_txt = marker_label if marker_label != 'NONE' else f'BIAS:{turn_bias}'
+            badge_col = (
+                (0, 220, 0) if 'LEFT' in badge_txt
+                else (255, 160, 40) if 'RIGHT' in badge_txt
+                else (60, 60, 255)
+            )
+            cv2.putText(hud, badge_txt, (w - 175, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.60, badge_col, 2)
         if bev_data is not None:
             sub_txt = (
                 f'CTE: {bev_data["y_cte_m"]:+.3f}m | Psi: {math.degrees(bev_data["psi_rad"]):+.1f}deg | '

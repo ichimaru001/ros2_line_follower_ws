@@ -51,6 +51,19 @@ node_line_detector:
     bev_inter_width_ratio: 2.35
     bev_max_slice_step_ratio: 0.15
 
+    # Multi-Color Junction Decision Markers (Green=Left, Blue=Right, Red=Station Stop)
+    markers_enabled: true
+    marker_green_lower: [45, 90, 80]
+    marker_green_upper: [85, 255, 255]
+    marker_blue_lower: [100, 90, 80]
+    marker_blue_upper: [130, 255, 255]
+    marker_red_lower1: [0, 120, 90]
+    marker_red_upper1: [10, 255, 255]
+    marker_red_lower2: [170, 120, 90]
+    marker_red_upper2: [180, 255, 255]
+    marker_min_pixels: 600.0
+    marker_bias_sec: 3.0
+
 
 node_motion_controller:
   ros__parameters:
@@ -92,6 +105,12 @@ node_motion_controller:
     intersection_lock_sec: 0.40
     intersection_cooldown_sec: 1.80
     vision_watchdog_sec: 2.50
+
+    # Multi-Color Marker Actions
+    enable_marker_actions: true
+    marker_stop_sec: 3.0
+    marker_stop_cooldown_sec: 6.0
+    marker_turn_window_sec: 3.0
 
     # Feature #4: Broken-Tape Forward Coasting (bridges short missing-tape gaps)
     enable_broken_tape_coast: true

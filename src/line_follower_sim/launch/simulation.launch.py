@@ -40,7 +40,9 @@ def _launch_world_and_spawn(context, *args, **kwargs):
     yaw_pose = LaunchConfiguration('yaw_pose').perform(context)
 
     # 1. Select World File
-    if track_choice in ('track5', 'track5_labyrinth', 'labyrinth', 'overlap', '5'):
+    if track_choice in ('track6', 'track6_junctions', 'junctions', 'markers', '6'):
+        world_file = os.path.join(pkg_share, 'worlds', 'track6_junctions.world')
+    elif track_choice in ('track5', 'track5_labyrinth', 'labyrinth', 'overlap', '5'):
         world_file = os.path.join(pkg_share, 'worlds', 'track5_labyrinth.world')
     elif track_choice in ('track4', 'track4_hyper_extreme', 'hyper_extreme', 'hyper', '4'):
         world_file = os.path.join(pkg_share, 'worlds', 'track4_hyper_extreme.world')
@@ -144,7 +146,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'track',
             default_value='track1',
-            description='Track world: "track1", "track2", "track3", "track4", or "track5" (overlapping labyrinth)',
+            description='Track world: "track1", "track2", "track3", "track4", "track5", or "track6" (color junctions)',
         ),
         DeclareLaunchArgument(
             'use_sim_time',

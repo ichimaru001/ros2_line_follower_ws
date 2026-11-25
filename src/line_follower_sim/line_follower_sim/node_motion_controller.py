@@ -40,6 +40,7 @@ def _normalize_angle(angle: float) -> float:
 class MotionControllerNode(Node):
     STATE_TRACKING = 'TRACKING'
     STATE_INTERSECTION_LOCK = 'INTERSECTION_LOCK'
+    STATE_STATION_STOP = 'STATION_STOP'
     STATE_COASTING = 'COASTING'
     STATE_AVOIDING = 'AVOIDING'
     STATE_SEARCHING = 'SEARCHING'
@@ -93,6 +94,12 @@ class MotionControllerNode(Node):
         self.declare_parameter('intersection_lock_sec', 0.40)
         self.declare_parameter('intersection_cooldown_sec', 1.80)
         self.declare_parameter('vision_watchdog_sec', 2.50)
+
+        # Multi-Color Junction Decision Marker Parameters
+        self.declare_parameter('enable_marker_actions', True)
+        self.declare_parameter('marker_stop_sec', 3.0)
+        self.declare_parameter('marker_stop_cooldown_sec', 6.0)
+        self.declare_parameter('marker_turn_window_sec', 3.0)
 
         # Broken-Tape Forward Coasting Parameters
         self.declare_parameter('enable_broken_tape_coast', True)
@@ -156,6 +163,13 @@ class MotionControllerNode(Node):
         self.intersection_cooldown_until = 0.0
         self.locked_w = 0.0
 
+        # Multi-Color Marker State
+        self.marker_turn_dir = None
+        self.marker_turn_until = 0.0
+        self.station_stop_pending = False
+        self.station_stop_until = 0.0
+        self.station_stop_cooldown_until = 0.0
+
         # Broken-Tape Coast State
         self.coast_end_time = 0.0
         self.coast_attempted_for_loss = False
@@ -206,6 +220,7 @@ class MotionControllerNode(Node):
         self.create_subscription(Point, '/line/lookahead_point', self.lookahead_callback, 10)
         self.create_subscription(Bool, '/line/detected', self.detected_callback, 10)
         self.create_subscription(Bool, '/line/intersection', self.intersection_callback, 10)
+        self.create_subscription(String, '/line/marker', self.marker_callback, 10)
         self.create_subscription(LaserScan, '/scan', self.scan_callback, sensor_qos)
         self.create_subscription(Odometry, '/odom', self.odom_callback, 10)
 
@@ -248,6 +263,23 @@ class MotionControllerNode(Node):
 
     def intersection_callback(self, msg: Bool):
         self.intersection_active = bool(msg.data)
+
+    def marker_callback(self, msg: String):
+        if not bool(self.get_parameter('enable_marker_actions').value):
+            return
+        now = time.monotonic()
+        label = str(msg.data).strip().upper()
+        turn_win = float(self.get_parameter('marker_turn_window_sec').value)
+        if label == 'GREEN_LEFT':
+            self.marker_turn_dir = 'LEFT'
+            self.marker_turn_until = now + turn_win
+            self.last_error_sign = -1.0  # -1.0 -> spin CCW LEFT if line temporarily lost at sharp fork
+        elif label == 'BLUE_RIGHT':
+            self.marker_turn_dir = 'RIGHT'
+            self.marker_turn_until = now + turn_win
+            self.last_error_sign = 1.0   # +1.0 -> spin CW RIGHT
+        elif label == 'RED_STOP' and now >= self.station_stop_cooldown_until:
+            self.station_stop_pending = True
 
     def scan_callback(self, msg: LaserScan):
         if not self.get_parameter('enable_obstacle_stop').value:
@@ -502,10 +534,13 @@ class MotionControllerNode(Node):
         return self.apply_slew_rate(0.0, 0.0, dt)
 
     def _update_state_machine(self, now: float):
-        """Evaluate transitions across TRACKING, INTERSECTION_LOCK, COASTING, SEARCHING, and STOPPED."""
+        """Evaluate transitions across TRACKING, STATION_STOP, INTERSECTION_LOCK, COASTING, SEARCHING, and STOPPED."""
         enable_inter_lock = bool(self.get_parameter('enable_intersection_lock').value)
         inter_lock_sec = float(self.get_parameter('intersection_lock_sec').value)
         inter_cooldown = float(self.get_parameter('intersection_cooldown_sec').value)
+
+        stop_sec = float(self.get_parameter('marker_stop_sec').value)
+        stop_cooldown = float(self.get_parameter('marker_stop_cooldown_sec').value)
 
         enable_coast = bool(self.get_parameter('enable_broken_tape_coast').value)
         coast_sec = float(self.get_parameter('coast_duration_sec').value)
@@ -514,14 +549,30 @@ class MotionControllerNode(Node):
         debounce_sec = float(self.get_parameter('lost_line_debounce_sec').value)
         search_timeout = float(self.get_parameter('search_timeout_sec').value)
 
+        # Station Stop Marker (RED_STOP)
+        if self.state == self.STATE_STATION_STOP:
+            if now < self.station_stop_until:
+                return
+            self.station_stop_cooldown_until = now + stop_cooldown
+            self.station_stop_pending = False
+
+        if self.station_stop_pending and self.state == self.STATE_TRACKING and now >= self.station_stop_cooldown_until:
+            self.station_stop_pending = False
+            self.station_stop_until = now + stop_sec
+            self.set_state(self.STATE_STATION_STOP)
+            self.get_logger().info(f'RED_STOP marker detected! Holding at station for {stop_sec:.1f}s.')
+            return
+
         if self.state == self.STATE_INTERSECTION_LOCK:
             min_elapsed = (now - self.intersection_lock_start) >= 0.20
             if now < self.intersection_lock_until and not (min_elapsed and not self.intersection_active and self.line_detected):
                 return
             self.intersection_cooldown_until = now + inter_cooldown
 
+        turn_bias_active = (self.marker_turn_dir is not None) and (now < self.marker_turn_until)
         if (
             enable_inter_lock
+            and not turn_bias_active
             and self.state == self.STATE_TRACKING
             and self.intersection_active
             and now >= self.intersection_cooldown_until
@@ -692,6 +743,11 @@ class MotionControllerNode(Node):
         elif self.state == self.STATE_INTERSECTION_LOCK:
             v_target = max(v_min, 0.80 * v_max)
             v_cmd, w_cmd = self.apply_slew_rate(v_target, self.locked_w, dt)
+
+        elif self.state == self.STATE_STATION_STOP:
+            self.publish_immediate_stop()
+            self.publish_telemetry(0.0, 0.0)
+            return
 
         elif self.state == self.STATE_COASTING:
             coast_v = float(self.get_parameter('coast_speed').value)

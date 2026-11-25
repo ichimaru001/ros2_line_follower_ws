@@ -51,7 +51,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'track',
             default_value='track1',
-            description='Track world to load: "track1", "track2", "track3", "track4", or "track5"',
+            description='Track world to load: "track1" .. "track6"',
         ),
         DeclareLaunchArgument(
             'use_rviz',
