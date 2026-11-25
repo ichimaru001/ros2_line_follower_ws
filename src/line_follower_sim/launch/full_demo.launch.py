@@ -39,7 +39,7 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(
             os.path.join(pkg_share, 'launch', 'line_follower.launch.py')
         ),
-        launch_arguments={'use_rviz': use_rviz}.items(),
+        launch_arguments={'use_rviz': use_rviz, 'track': track}.items(),
     )
 
     return LaunchDescription([

@@ -1,24 +1,22 @@
 #!/usr/bin/env python3
 """
-ROS 2 Perception Node: Visual Line Detector (OpenCV HSV + Sliding-Window Contour Tracker)
+ROS 2 Perception Node: Visual Line Detector (OpenCV HSV + Bird's-Eye View IPM + Sliding-Window Tracker)
 
 Responsibilities:
   1. Subscribes to the downward-tilted camera feed (/camera/image_raw).
-  2. Segments the track line in HSV color space using configurable bounds
-     (supports 'yellow', 'black', or 'custom' presets).
-  3. Supports two tracking modes via the `tracking_mode` parameter:
-       - "sliding_window" (default): Multi-strip bottom-up contour locking
-         (#1 Nearest-Contour anti-confusion + #2 Intersection width rejection).
-       - "global_moments": Legacy whole-ROI spatial moments baseline.
-  4. Normalizes lateral offset error into [-1.0, +1.0]:
-         e < 0  --> Line is to the LEFT of robot center
-         e = 0  --> Line is centered
-         e > 0  --> Line is to the RIGHT of robot center
+  2. Segments the track line in HSV color space ('yellow', 'black', or 'custom').
+  3. Supports Bird's-Eye View Homography (Inverse Perspective Mapping, `ipm_enabled: true`)
+     plus two camera-space modes (`sliding_window`, `global_moments`).
+  4. Extracts metric lateral error (y_cte in m), line heading (psi in rad), and a
+     metric lookahead point (L_x, L_y in m) for Stanley / Pure Pursuit control, while
+     preserving normalized [-1, +1] /line/error for PID and benchmarking.
   5. Publishes:
-       - /line/error        (std_msgs/msg/Float32)
-       - /line/detected     (std_msgs/msg/Bool)
-       - /line/intersection (std_msgs/msg/Bool)
-       - /line/debug_image  (sensor_msgs/msg/Image) with real-time HUD overlay
+       - /line/error           (std_msgs/msg/Float32)
+       - /line/pose_error      (geometry_msgs/msg/Vector3: x=y_cte_m, y=psi_rad, z=L_x_m)
+       - /line/lookahead_point (geometry_msgs/msg/Point: x=L_x_m, y=L_y_m, z=valid_flag)
+       - /line/detected        (std_msgs/msg/Bool)
+       - /line/intersection    (std_msgs/msg/Bool)
+       - /line/debug_image     (sensor_msgs/msg/Image) with Bird's-Eye View PIP HUD
 """
 
 import math
@@ -30,6 +28,7 @@ import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
+from geometry_msgs.msg import Point, Vector3
 from sensor_msgs.msg import Image
 from std_msgs.msg import Bool, Float32
 from cv_bridge import CvBridge, CvBridgeError
@@ -39,7 +38,7 @@ class LineDetectorNode(Node):
     def __init__(self):
         super().__init__('node_line_detector')
 
-        # Declare runtime-configurable ROS 2 parameters
+        # Camera & Color Parameters
         self.declare_parameter('camera_topic', '/camera/image_raw')
         self.declare_parameter('color_preset', 'yellow')
         self.declare_parameter('hsv_lower', [18, 90, 90])
@@ -54,25 +53,47 @@ class LineDetectorNode(Node):
         self.declare_parameter('min_line_pixels', 400.0)
         self.declare_parameter('publish_debug_image', True)
 
-        # Feature #1 & #2: Sliding-Window Contour Locking & Intersection Rejection
+        # Sliding-Window Contour Locking & Intersection Rejection
         self.declare_parameter('tracking_mode', 'sliding_window')
-        self.declare_parameter('num_slices', 5)
+        self.declare_parameter('num_slices', 6)
         self.declare_parameter('max_contour_jump_ratio', 0.35)
         self.declare_parameter('intersection_width_ratio', 1.85)
+
+        # Camera Extrinsics / Intrinsics (TurtleBot3 Burger default)
+        self.declare_parameter('camera_x_m', 0.045)
         self.declare_parameter('camera_height_m', 0.085)
         self.declare_parameter('camera_pitch_rad', 0.4887)
         self.declare_parameter('camera_hfov_rad', 1.0856)
         self.declare_parameter('line_width_m', 0.12)
 
+        # Feature #1: Bird's-Eye View Homography (Inverse Perspective Mapping)
+        self.declare_parameter('ipm_enabled', True)
+        self.declare_parameter('bev_x_min_m', 0.12)
+        self.declare_parameter('bev_x_max_m', 0.56)
+        self.declare_parameter('bev_half_width_m', 0.36)
+        self.declare_parameter('bev_px_per_m', 500.0)
+        self.declare_parameter('lookahead_dist_m', 0.34)
+        self.declare_parameter('bev_inter_width_ratio', 2.35)
+        self.declare_parameter('bev_max_slice_step_ratio', 0.15)
+
         self.bridge = CvBridge()
         self.morph_kernel = np.ones((5, 5), np.uint8)
 
-        # Temporal memory for nearest-contour locking across frames
+        # Temporal memory for nearest-contour locking & mild output smoothing
         self.prev_cx = None
         self.prev_cx_time = 0.0
+        self.prev_bev_bx = None
+        self.prev_bev_time = 0.0
+        self.filt_y_cte_m = 0.0
+        self.filt_psi_rad = 0.0
+
+        # Cached IPM Homography Matrix
+        self._ipm_cache_key = None
+        self._H_ipm = None
+        self._bev_w = 360
+        self._bev_h = 300
 
         camera_topic = self.get_parameter('camera_topic').get_parameter_value().string_value
-
         sensor_qos = QoSProfile(
             reliability=ReliabilityPolicy.BEST_EFFORT,
             history=HistoryPolicy.KEEP_LAST,
@@ -87,6 +108,8 @@ class LineDetectorNode(Node):
         )
 
         self.pub_error = self.create_publisher(Float32, '/line/error', 10)
+        self.pub_pose_error = self.create_publisher(Vector3, '/line/pose_error', 10)
+        self.pub_lookahead = self.create_publisher(Point, '/line/lookahead_point', 10)
         self.pub_detected = self.create_publisher(Bool, '/line/detected', 10)
         self.pub_intersection = self.create_publisher(Bool, '/line/intersection', 10)
         self.pub_debug = self.create_publisher(Image, '/line/debug_image', 10)
@@ -94,6 +117,7 @@ class LineDetectorNode(Node):
         self.get_logger().info(
             f'LineDetectorNode started. Subscribed to {camera_topic} | '
             f'Preset: {self.get_parameter("color_preset").value} | '
+            f'IPM: {self.get_parameter("ipm_enabled").value} | '
             f'Mode: {self.get_parameter("tracking_mode").value}'
         )
 
@@ -106,8 +130,77 @@ class LineDetectorNode(Node):
         else:
             low = self.get_parameter('hsv_lower').value
             high = self.get_parameter('hsv_upper').value
-
         return np.array(low, dtype=np.uint8), np.array(high, dtype=np.uint8), preset
+
+    def _project_ground_to_pixel(self, X_m: float, Y_m: float, img_w: int, img_h: int):
+        """Project robot-frame ground point (X forward, Y left, Z=0) to image pixel (u, v)."""
+        x_cam = float(self.get_parameter('camera_x_m').value)
+        z_cam = float(self.get_parameter('camera_height_m').value)
+        pitch = float(self.get_parameter('camera_pitch_rad').value)
+        hfov = float(self.get_parameter('camera_hfov_rad').value)
+
+        fx = (img_w / 2.0) / math.tan(hfov / 2.0)
+        dx = X_m - x_cam
+        z_opt = dx * math.cos(pitch) + z_cam * math.sin(pitch)
+        y_opt = -dx * math.sin(pitch) + z_cam * math.cos(pitch)
+        x_opt = -Y_m
+
+        u = (img_w / 2.0) + fx * (x_opt / max(1e-4, z_opt))
+        v = (img_h / 2.0) + fx * (y_opt / max(1e-4, z_opt))
+        return u, v
+
+    def get_ipm_homography(self, img_w: int, img_h: int):
+        """Compute (and cache) camera-to-BEV perspective transform matrix H_ipm."""
+        x_min = float(self.get_parameter('bev_x_min_m').value)
+        x_max = float(self.get_parameter('bev_x_max_m').value)
+        half_w = float(self.get_parameter('bev_half_width_m').value)
+        scale = float(self.get_parameter('bev_px_per_m').value)
+
+        key = (
+            img_w, img_h, x_min, x_max, half_w, scale,
+            float(self.get_parameter('camera_x_m').value),
+            float(self.get_parameter('camera_height_m').value),
+            float(self.get_parameter('camera_pitch_rad').value),
+            float(self.get_parameter('camera_hfov_rad').value),
+        )
+        if self._ipm_cache_key == key and self._H_ipm is not None:
+            return self._H_ipm, self._bev_w, self._bev_h
+
+        bev_w = int(round(2.0 * half_w * scale))
+        bev_h = int(round((x_max - x_min) * scale))
+
+        # 4 ground corners chosen well inside camera horizon -> exact metric BEV rectangle
+        ground_pts = [
+            (x_max, +half_w),  # top-left in BEV (far left)
+            (x_max, -half_w),  # top-right in BEV (far right)
+            (x_min, -half_w),  # bottom-right in BEV (near right)
+            (x_min, +half_w),  # bottom-left in BEV (near left)
+        ]
+        src_pts = np.array(
+            [self._project_ground_to_pixel(gx, gy, img_w, img_h) for gx, gy in ground_pts],
+            dtype=np.float32
+        )
+        dst_pts = np.array([
+            [0.0, 0.0],
+            [float(bev_w - 1), 0.0],
+            [float(bev_w - 1), float(bev_h - 1)],
+            [0.0, float(bev_h - 1)],
+        ], dtype=np.float32)
+
+        self._H_ipm = cv2.getPerspectiveTransform(src_pts, dst_pts)
+        self._bev_w = bev_w
+        self._bev_h = bev_h
+        self._ipm_cache_key = key
+        return self._H_ipm, bev_w, bev_h
+
+    def bev_px_to_metric(self, bx: float, by: float):
+        """Convert BEV pixel (bx, by) to robot-frame ground coordinates (X_m forward, Y_m left)."""
+        x_max = float(self.get_parameter('bev_x_max_m').value)
+        half_w = float(self.get_parameter('bev_half_width_m').value)
+        scale = float(self.get_parameter('bev_px_per_m').value)
+        X_m = x_max - (by / scale)
+        Y_m = half_w - (bx / scale)
+        return X_m, Y_m
 
     def expected_line_width_px(self, y_row: float, img_w: int, img_h: int) -> float:
         """Estimate expected tape pixel width at image row y via pinhole camera geometry."""
@@ -138,9 +231,174 @@ class LineDetectorNode(Node):
             candidates.append((cx, cy, float(bw), float(area)))
         return candidates
 
+    def _track_bev_sliding_window(self, mask: np.ndarray):
+        """
+        Feature #1: Metric Bird's-Eye View Sliding-Window Contour Tracker.
+        Warps binary mask to top-down metric plane, rejects crossing bars cleanly using
+        constant scale width, and computes (y_cte_m, psi_rad, lookahead_x, lookahead_y).
+        """
+        h, w = mask.shape
+        H_ipm, bev_w, bev_h = self.get_ipm_homography(w, h)
+        bev_mask = cv2.warpPerspective(
+            mask, H_ipm, (bev_w, bev_h),
+            flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0
+        )
+
+        scale = float(self.get_parameter('bev_px_per_m').value)
+        line_w_px = float(self.get_parameter('line_width_m').value) * scale
+        width_ratio = float(self.get_parameter('bev_inter_width_ratio').value)
+        num_slices = max(3, int(self.get_parameter('num_slices').value))
+        jump_limit = float(self.get_parameter('max_contour_jump_ratio').value) * bev_w
+        max_step_px = max(38.0, float(self.get_parameter('bev_max_slice_step_ratio').value) * bev_w)
+        ld_target_m = float(self.get_parameter('lookahead_dist_m').value)
+
+        now = time.monotonic()
+        anchor_valid = (self.prev_bev_bx is not None) and ((now - self.prev_bev_time) < 0.45)
+        filt_valid = (self.prev_bev_bx is not None) and ((now - self.prev_bev_time) < 0.25)
+        anchor_bx = self.prev_bev_bx if anchor_valid else (bev_w / 2.0)
+        expected_dx = 0.0
+
+        slice_h = max(4, bev_h // num_slices)
+        min_slice_area = max(30.0, (line_w_px * slice_h) * 0.20)
+
+        accepted_bev = []   # (bx, by, X_m, Y_m, area)
+        slice_debug = []    # (bx, by, is_intersection)
+        intersection_hits = 0
+        full_bar_hit = False
+        total_bev_area = 0.0
+
+        # Climb bottom-to-top (nearest to robot -> farthest ahead)
+        for s_idx in range(num_slices):
+            y1 = bev_h - s_idx * slice_h
+            y0 = 0 if s_idx == num_slices - 1 else max(0, y1 - slice_h)
+            if y1 <= y0:
+                continue
+
+            X_mid, _ = self.bev_px_to_metric(bev_w / 2.0, 0.5 * (y0 + y1))
+            candidates = self._extract_strip_candidates(bev_mask[y0:y1, :], min_slice_area)
+            if not candidates:
+                continue
+
+            total_bev_area += sum(c[3] for c in candidates)
+            check_inter = X_mid >= 0.22
+
+            normal_cands = []
+            wide_cands = []
+            for cand in candidates:
+                bx, by_loc, bw, area = cand
+                is_wide = check_inter and (bw > width_ratio * line_w_px)
+                if is_wide:
+                    wide_cands.append(cand)
+                    if bw >= 0.72 * bev_w:
+                        full_bar_hit = True
+                else:
+                    normal_cands.append(cand)
+
+            if wide_cands:
+                intersection_hits += 1
+                bw_cand = min(wide_cands, key=lambda c: abs(c[0] - anchor_bx))
+                slice_debug.append((bw_cand[0], y0 + bw_cand[1], True))
+
+            if not normal_cands:
+                continue
+
+            pred_bx = anchor_bx + (expected_dx if accepted_bev else 0.0)
+            best = min(normal_cands, key=lambda c: abs(c[0] - pred_bx))
+            if anchor_valid and not accepted_bev and abs(best[0] - anchor_bx) > jump_limit:
+                slice_debug.append((best[0], y0 + best[1], True))
+                continue
+            if accepted_bev and abs(best[0] - pred_bx) > max_step_px:
+                # Reject upper crossing/fork branches jumping sideways off the tracked lane
+                slice_debug.append((best[0], y0 + best[1], True))
+                continue
+
+            bx, by_loc, _, area = best
+            if accepted_bev:
+                expected_dx = 0.6 * (bx - accepted_bev[-1][0]) + 0.4 * expected_dx
+            by_abs = y0 + by_loc
+            X_m, Y_m = self.bev_px_to_metric(bx, by_abs)
+            accepted_bev.append((bx, by_abs, X_m, Y_m, area))
+            slice_debug.append((bx, by_abs, False))
+            anchor_bx = bx
+
+        is_intersection = full_bar_hit or (intersection_hits >= 2)
+        half_w = float(self.get_parameter('bev_half_width_m').value)
+
+        y_cte_m = 0.0
+        psi_rad = 0.0
+        look_x_m = 0.0
+        look_y_m = 0.0
+        look_valid = False
+        norm_error = 0.0
+        detected = False
+
+        if accepted_bev:
+            detected = True
+            # Near-axle lateral offset: lower 2 accepted slices weighted by area
+            near_pts = accepted_bev[:min(2, len(accepted_bev))]
+            w_sum = sum(p[4] for p in near_pts)
+            raw_y_cte = sum(p[3] * p[4] for p in near_pts) / w_sum
+            bx_anchor = sum(p[0] * p[4] for p in near_pts) / w_sum
+
+            # Local heading fit using lower-to-mid slices so far branches can't yank psi
+            fit_pts = accepted_bev[:min(4, len(accepted_bev))]
+            if len(fit_pts) >= 2:
+                xs_m = np.array([p[2] for p in fit_pts], dtype=np.float64)
+                ys_m = np.array([p[3] for p in fit_pts], dtype=np.float64)
+                if np.ptp(xs_m) > 0.04:
+                    slope, _ = np.polyfit(xs_m, ys_m, 1)
+                    raw_psi = float(math.atan(slope))
+                else:
+                    raw_psi = float(math.atan2(fit_pts[-1][3] - fit_pts[0][3], 0.05))
+            else:
+                raw_psi = float(math.atan2(fit_pts[0][3], max(0.15, fit_pts[0][2])))
+
+            if filt_valid:
+                y_cte_m = 0.65 * raw_y_cte + 0.35 * self.filt_y_cte_m
+                psi_rad = 0.55 * raw_psi + 0.45 * self.filt_psi_rad
+            else:
+                y_cte_m = raw_y_cte
+                psi_rad = raw_psi
+            self.filt_y_cte_m = y_cte_m
+            self.filt_psi_rad = psi_rad
+
+            # Pure Pursuit target: accepted slice closest to desired lookahead distance
+            if not is_intersection:
+                best_ld = min(
+                    accepted_bev,
+                    key=lambda p: abs(math.hypot(p[2], p[3]) - ld_target_m)
+                )
+                look_x_m = float(best_ld[2])
+                look_y_m = float(best_ld[3])
+                look_valid = True
+
+            norm_error = float(np.clip(-y_cte_m / max(0.10, half_w), -1.0, 1.0))
+            self.prev_bev_bx = bx_anchor
+            self.prev_bev_time = now
+
+        elif is_intersection and anchor_valid:
+            detected = True
+            _, y_cte_m = self.bev_px_to_metric(self.prev_bev_bx, bev_h - 30.0)
+            norm_error = float(np.clip(-y_cte_m / max(0.10, half_w), -1.0, 1.0))
+
+        return {
+            'detected': detected,
+            'error': norm_error,
+            'y_cte_m': float(y_cte_m),
+            'psi_rad': float(psi_rad),
+            'look_x_m': float(look_x_m),
+            'look_y_m': float(look_y_m),
+            'look_valid': look_valid,
+            'pixel_area': float(total_bev_area),
+            'intersection': is_intersection,
+            'bev_mask': bev_mask,
+            'bev_accepted': accepted_bev,
+            'bev_slice_debug': slice_debug,
+        }
+
     def _track_sliding_window(self, mask, roi_top, roi_bot, look_top, look_bot, min_pixels):
         """
-        Feature #1 & #2: Bottom-up multi-strip contour tracking with width-spike rejection.
+        Bottom-up camera-space multi-strip contour tracking with width-spike rejection.
         Returns dict with centroids, intersection flag, debug slice info, and pixel area.
         """
         h, w = mask.shape
@@ -151,20 +409,18 @@ class LineDetectorNode(Node):
         jump_limit = float(self.get_parameter('max_contour_jump_ratio').value) * w
         width_ratio = float(self.get_parameter('intersection_width_ratio').value)
 
-        # Reset temporal anchor if previous detection is stale
         anchor_valid = (self.prev_cx is not None) and ((now - self.prev_cx_time) < 0.45)
         anchor_x = self.prev_cx if anchor_valid else center_x
 
         slice_h = max(4, (roi_bot - roi_top) // num_slices)
         min_slice_area = max(35.0, (min_pixels / num_slices) * 0.45)
 
-        accepted = []       # (cx, cy, bw, area)
-        slice_debug = []    # (cx, cy, bw, is_intersection)
+        accepted = []
+        slice_debug = []
         intersection_hits = 0
         full_bar_hit = False
         total_area = 0.0
 
-        # Climb bottom-to-top so closest bumper strip anchors upper strips
         for s_idx in range(num_slices):
             y1 = roi_bot - s_idx * slice_h
             y0 = roi_top if s_idx == num_slices - 1 else max(roi_top, y1 - slice_h)
@@ -179,7 +435,6 @@ class LineDetectorNode(Node):
             total_area += sum(c[3] for c in candidates)
             w_exp = self.expected_line_width_px(y_mid, w, h)
 
-            # Separate normal line strips from widened crossing blobs (upper-mid slices avoid curve false positives)
             normal_cands = []
             wide_cands = []
             check_inter = y_mid < 0.68 * h
@@ -201,10 +456,8 @@ class LineDetectorNode(Node):
             if not normal_cands:
                 continue
 
-            # Pick contour closest to current anchor, enforcing jump limit when temporal lock is active
             best = min(normal_cands, key=lambda c: abs(c[0] - anchor_x))
             if anchor_valid and s_idx == 0 and abs(best[0] - anchor_x) > jump_limit:
-                # Reject sudden jump to an entering parallel ghost lane if another strip catches up
                 slice_debug.append((best[0], y0 + best[1], best[2], True))
                 continue
 
@@ -214,7 +467,6 @@ class LineDetectorNode(Node):
             slice_debug.append((cx, cy_abs, bw, False))
             anchor_x = cx
 
-        # Lookahead contour selection locked to upper primary anchor (filter wide blobs without locking early)
         cx_look = None
         cy_look = None
         look_cands = self._extract_strip_candidates(mask[look_top:look_bot, :], max(30.0, 0.25 * min_pixels))
@@ -226,7 +478,6 @@ class LineDetectorNode(Node):
                 cx_look = best_look[0]
                 cy_look = look_top + best_look[1]
 
-        # Compute final tracked centroid
         is_intersection = full_bar_hit or (intersection_hits >= 2)
         cx_primary = None
         cy_primary = None
@@ -237,7 +488,6 @@ class LineDetectorNode(Node):
             cy_primary = sum(c[1] * c[3] for c in accepted) / weight_sum
             detected = True
         elif intersection_hits > 0 and anchor_valid:
-            # All slices widened inside a dense crossing: keep previous heading/position cleanly
             cx_primary = self.prev_cx
             cy_primary = 0.5 * (roi_top + roi_bot)
             detected = True
@@ -311,6 +561,7 @@ class LineDetectorNode(Node):
         look_bot = int(np.clip(self.get_parameter('lookahead_bottom_ratio').value, look_top / h + 0.02, 1.0) * h)
         min_pixels = float(self.get_parameter('min_line_pixels').value)
         mode = str(self.get_parameter('tracking_mode').value).strip().lower()
+        ipm_enabled = bool(self.get_parameter('ipm_enabled').value)
 
         blurred = cv2.GaussianBlur(frame, (5, 5), 0)
         hsv = cv2.cvtColor(blurred, cv2.COLOR_BGR2HSV)
@@ -320,32 +571,61 @@ class LineDetectorNode(Node):
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, self.morph_kernel)
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, self.morph_kernel)
 
-        if mode == 'global_moments':
-            result = self._track_global_moments(mask, roi_top, roi_bot, look_top, look_bot, min_pixels)
-        else:
-            result = self._track_sliding_window(mask, roi_top, roi_bot, look_top, look_bot, min_pixels)
-
         detected_msg = Bool()
-        detected_msg.data = bool(result['detected'])
         inter_msg = Bool()
-        inter_msg.data = bool(result['intersection'])
         error_msg = Float32()
+        pose_err_msg = Vector3()
+        look_msg = Point()
 
-        if result['detected'] and result['cx_primary'] is not None:
-            err_primary = (result['cx_primary'] - center_x) / center_x
-            if result['cx_look'] is not None and not result['intersection']:
-                err_look = (result['cx_look'] - center_x) / center_x
-                blended_error = 0.80 * err_primary + 0.20 * err_look
-            else:
-                # Ignore lookahead pull inside intersections so crossing branches don't steer early
-                blended_error = err_primary
-            error_msg.data = float(np.clip(blended_error, -1.0, 1.0))
-            self.pub_detected.publish(detected_msg)
-            self.pub_intersection.publish(inter_msg)
-            self.pub_error.publish(error_msg)
+        bev_data = None
+        cam_result = None
+
+        if ipm_enabled and mode != 'global_moments':
+            bev_data = self._track_bev_sliding_window(mask)
+            detected_msg.data = bool(bev_data['detected'])
+            inter_msg.data = bool(bev_data['intersection'])
+            error_msg.data = float(bev_data['error'])
+            pose_err_msg.x = float(bev_data['y_cte_m'])
+            pose_err_msg.y = float(bev_data['psi_rad'])
+            pose_err_msg.z = float(bev_data['look_x_m'])
+            look_msg.x = float(bev_data['look_x_m'])
+            look_msg.y = float(bev_data['look_y_m'])
+            look_msg.z = 1.0 if bev_data['look_valid'] else 0.0
+            active_area = bev_data['pixel_area']
+            hud_mode = 'IPM_BEV'
         else:
-            self.pub_detected.publish(detected_msg)
-            self.pub_intersection.publish(inter_msg)
+            if mode == 'global_moments':
+                cam_result = self._track_global_moments(mask, roi_top, roi_bot, look_top, look_bot, min_pixels)
+                hud_mode = 'GLOBAL_MOMENTS'
+            else:
+                cam_result = self._track_sliding_window(mask, roi_top, roi_bot, look_top, look_bot, min_pixels)
+                hud_mode = 'SLIDING_WINDOW'
+
+            detected_msg.data = bool(cam_result['detected'])
+            inter_msg.data = bool(cam_result['intersection'])
+            active_area = cam_result['pixel_area']
+            if cam_result['detected'] and cam_result['cx_primary'] is not None:
+                err_primary = (cam_result['cx_primary'] - center_x) / center_x
+                if cam_result['cx_look'] is not None and not cam_result['intersection']:
+                    err_look = (cam_result['cx_look'] - center_x) / center_x
+                    blended = 0.80 * err_primary + 0.20 * err_look
+                else:
+                    blended = err_primary
+                error_msg.data = float(np.clip(blended, -1.0, 1.0))
+                # Approximate metric fallback when IPM is disabled
+                pose_err_msg.x = float(-error_msg.data * 0.20)
+                pose_err_msg.y = 0.0
+                pose_err_msg.z = 0.30
+                look_msg.x = 0.30
+                look_msg.y = float(pose_err_msg.x)
+                look_msg.z = 1.0
+
+        self.pub_detected.publish(detected_msg)
+        self.pub_intersection.publish(inter_msg)
+        if detected_msg.data:
+            self.pub_error.publish(error_msg)
+            self.pub_pose_error.publish(pose_err_msg)
+            self.pub_lookahead.publish(look_msg)
 
         if self.get_parameter('publish_debug_image').value:
             debug_frame = self.render_hud(
@@ -358,14 +638,11 @@ class LineDetectorNode(Node):
                 detected=detected_msg.data,
                 intersection=inter_msg.data,
                 error=error_msg.data if detected_msg.data else 0.0,
-                pixel_area=result['pixel_area'],
-                cx_primary=result['cx_primary'],
-                cy_primary=result['cy_primary'],
-                cx_look=result['cx_look'],
-                cy_look=result['cy_look'],
-                slice_debug=result['slice_debug'],
+                pixel_area=active_area,
+                cam_result=cam_result,
+                bev_data=bev_data,
                 preset_name=preset_name,
-                mode=mode,
+                hud_mode=hud_mode,
             )
             try:
                 debug_msg = self.bridge.cv2_to_imgmsg(debug_frame, encoding='bgr8')
@@ -376,10 +653,10 @@ class LineDetectorNode(Node):
 
     def render_hud(
         self, frame, mask, roi_top, roi_bot, look_top, look_bot,
-        detected, intersection, error, pixel_area, cx_primary, cy_primary,
-        cx_look, cy_look, slice_debug, preset_name, mode
+        detected, intersection, error, pixel_area, cam_result, bev_data,
+        preset_name, hud_mode
     ):
-        """Draw diagnostic overlays, ROI zones, slice locks, contours, and telemetry banner."""
+        """Draw diagnostic overlays, ROI zones, BEV picture-in-picture, and telemetry banner."""
         hud = frame.copy()
         h, w, _ = hud.shape
         mid_x = int(w // 2)
@@ -395,21 +672,53 @@ class LineDetectorNode(Node):
         cv2.rectangle(hud, (0, roi_top), (w - 1, roi_bot), (0, 220, 255), 2)
         cv2.line(hud, (mid_x, look_top), (mid_x, h), (200, 200, 200), 1)
 
-        # Draw per-slice anchor dots (cyan = locked active contour, orange = rejected wide crossing)
-        for sx, sy, _, is_inter_slice in slice_debug:
-            dot_color = (0, 140, 255) if is_inter_slice else (255, 255, 0)
-            cv2.circle(hud, (int(sx), int(sy)), 4, dot_color, -1)
+        if cam_result is not None:
+            for sx, sy, _, is_inter_slice in cam_result['slice_debug']:
+                dot_color = (0, 140, 255) if is_inter_slice else (255, 255, 0)
+                cv2.circle(hud, (int(sx), int(sy)), 4, dot_color, -1)
+            if detected and cam_result['cx_primary'] is not None:
+                pt_primary = (int(cam_result['cx_primary']), int(cam_result['cy_primary']))
+                cv2.circle(hud, pt_primary, 8, (0, 0, 255), -1)
+                cv2.circle(hud, pt_primary, 12, (255, 255, 255), 2)
+                cv2.line(hud, (mid_x, h - 10), pt_primary, (0, 255, 255), 2)
+                if cam_result['cx_look'] is not None:
+                    pt_look = (int(cam_result['cx_look']), int(cam_result['cy_look']))
+                    cv2.circle(hud, pt_look, 6, (255, 160, 0), -1)
+                    cv2.line(hud, pt_primary, pt_look, (255, 160, 0), 2)
 
-        if detected and cx_primary is not None and cy_primary is not None:
-            pt_primary = (int(cx_primary), int(cy_primary))
-            cv2.circle(hud, pt_primary, 8, (0, 0, 255), -1)
-            cv2.circle(hud, pt_primary, 12, (255, 255, 255), 2)
-            cv2.line(hud, (mid_x, h - 10), pt_primary, (0, 255, 255), 2)
+        # Bird's-Eye View Picture-in-Picture (bottom-right corner)
+        if bev_data is not None:
+            bev_mask = bev_data['bev_mask']
+            bev_vis = cv2.cvtColor(bev_mask, cv2.COLOR_GRAY2BGR)
+            bev_vis[bev_mask > 0] = (0, 215, 255)
+            bw_px, bh_px = bev_mask.shape[1], bev_mask.shape[0]
+            cv2.line(bev_vis, (bw_px // 2, 0), (bw_px // 2, bh_px), (110, 110, 110), 1)
 
-            if cx_look is not None and cy_look is not None:
-                pt_look = (int(cx_look), int(cy_look))
-                cv2.circle(hud, pt_look, 6, (255, 160, 0), -1)
-                cv2.line(hud, pt_primary, pt_look, (255, 160, 0), 2)
+            for bx, by, is_inter_s in bev_data['bev_slice_debug']:
+                col = (0, 140, 255) if is_inter_s else (255, 255, 0)
+                cv2.circle(bev_vis, (int(bx), int(by)), 5, col, -1)
+
+            acc = bev_data['bev_accepted']
+            if len(acc) >= 2:
+                cv2.line(
+                    bev_vis,
+                    (int(acc[0][0]), int(acc[0][1])),
+                    (int(acc[-1][0]), int(acc[-1][1])),
+                    (255, 80, 0), 3
+                )
+            if bev_data['look_valid']:
+                scale = float(self.get_parameter('bev_px_per_m').value)
+                x_max = float(self.get_parameter('bev_x_max_m').value)
+                half_w = float(self.get_parameter('bev_half_width_m').value)
+                lx_px = int((half_w - bev_data['look_y_m']) * scale)
+                ly_px = int((x_max - bev_data['look_x_m']) * scale)
+                cv2.circle(bev_vis, (lx_px, ly_px), 7, (0, 0, 255), -1)
+
+            pip_w, pip_h = 156, 130
+            pip = cv2.resize(bev_vis, (pip_w, pip_h), interpolation=cv2.INTER_NEAREST)
+            cv2.rectangle(pip, (0, 0), (pip_w - 1, pip_h - 1), (0, 220, 255), 2)
+            cv2.putText(pip, 'BEV IPM', (6, 15), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (255, 255, 255), 1)
+            hud[h - pip_h - 8:h - 8, w - pip_w - 8:w - 8] = pip
 
         cv2.rectangle(hud, (0, 0), (w, 58), (25, 25, 25), -1)
         if not detected:
@@ -426,10 +735,15 @@ class LineDetectorNode(Node):
             hud, f'STATUS: {status_text}', (12, 24),
             cv2.FONT_HERSHEY_SIMPLEX, 0.65, status_color, 2
         )
+        if bev_data is not None:
+            sub_txt = (
+                f'CTE: {bev_data["y_cte_m"]:+.3f}m | Psi: {math.degrees(bev_data["psi_rad"]):+.1f}deg | '
+                f'{hud_mode} ({preset_name.upper()})'
+            )
+        else:
+            sub_txt = f'Err: {error:+.3f} | Area: {int(pixel_area)} px | {hud_mode} ({preset_name.upper()})'
         cv2.putText(
-            hud,
-            f'Err: {error:+.3f} | Area: {int(pixel_area)} px | {mode.upper()} ({preset_name.upper()})',
-            (12, 48),
+            hud, sub_txt, (12, 48),
             cv2.FONT_HERSHEY_SIMPLEX, 0.48, (230, 230, 230), 1
         )
         return hud

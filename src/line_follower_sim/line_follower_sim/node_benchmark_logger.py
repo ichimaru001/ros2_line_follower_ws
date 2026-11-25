@@ -30,7 +30,7 @@ from std_msgs.msg import Bool, Float32, String
 
 class BenchmarkLoggerNode(Node):
     CSV_HEADERS = [
-        'record_type', 'lap_number', 'duration_sec', 'distance_m',
+        'track', 'record_type', 'lap_number', 'duration_sec', 'distance_m',
         'avg_speed_mps', 'rmse_error', 'mae_error', 'max_error',
         'detected_pct', 'intersection_locks', 'coasts', 'searches', 'avoidances'
     ]
@@ -39,13 +39,19 @@ class BenchmarkLoggerNode(Node):
         super().__init__('node_benchmark_logger')
 
         default_dir = os.path.expanduser('~/ros2_line_follower_ws/benchmarks')
+        self.declare_parameter('track_name', 'unspecified')
         self.declare_parameter('run_label', 'line_follower_run')
         self.declare_parameter('output_dir', default_dir)
         self.declare_parameter('min_lap_distance', 5.0)
         self.declare_parameter('lap_radius', 0.35)
         self.declare_parameter('save_csv', True)
 
-        self.run_label = str(self.get_parameter('run_label').value).strip() or 'run'
+        self.track_name = str(self.get_parameter('track_name').value).strip() or 'unspecified'
+        raw_label = str(self.get_parameter('run_label').value).strip()
+        if (not raw_label or raw_label == 'line_follower_run') and self.track_name != 'unspecified':
+            self.run_label = self.track_name
+        else:
+            self.run_label = raw_label or 'run'
         self.output_dir = str(self.get_parameter('output_dir').value)
         self.save_csv = bool(self.get_parameter('save_csv').value)
 
@@ -167,8 +173,7 @@ class BenchmarkLoggerNode(Node):
             self.lap_stats = self._new_bucket()
             self.flush_csv(include_total=False)
 
-    @staticmethod
-    def _build_row(record_type: str, lap_num: int, dur: float, dist: float, bucket: dict):
+    def _build_row(self, record_type: str, lap_num: int, dur: float, dist: float, bucket: dict):
         n_err = max(1, bucket['err_count'])
         n_det = max(1, bucket['det_total'])
         rmse = math.sqrt(bucket['err_sq_sum'] / n_err)
@@ -176,6 +181,7 @@ class BenchmarkLoggerNode(Node):
         det_pct = 100.0 * bucket['det_true'] / n_det if bucket['det_total'] > 0 else 0.0
         avg_v = dist / max(1e-3, dur)
         return {
+            'track': self.track_name,
             'record_type': record_type,
             'lap_number': lap_num,
             'duration_sec': f'{dur:.2f}',
@@ -196,9 +202,9 @@ class BenchmarkLoggerNode(Node):
         row = self._build_row('LIVE', self.lap_count, dur, self.total_distance, self.total_stats)
         msg = String()
         msg.data = (
-            f'laps={self.lap_count} | dist={row["distance_m"]}m | v_avg={row["avg_speed_mps"]}m/s | '
-            f'RMSE={row["rmse_error"]} | MAE={row["mae_error"]} | det={row["detected_pct"]}% | '
-            f'locks={row["intersection_locks"]} coasts={row["coasts"]} '
+            f'track={self.track_name} | laps={self.lap_count} | dist={row["distance_m"]}m | '
+            f'v_avg={row["avg_speed_mps"]}m/s | RMSE={row["rmse_error"]} | MAE={row["mae_error"]} | '
+            f'det={row["detected_pct"]}% | locks={row["intersection_locks"]} coasts={row["coasts"]} '
             f'searches={row["searches"]} avoids={row["avoidances"]}'
         )
         self.pub_benchmark.publish(msg)

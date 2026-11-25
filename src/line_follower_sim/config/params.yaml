@@ -32,24 +32,50 @@ node_line_detector:
     # Features #1 & #2: Sliding-Window Contour Locking & Intersection Rejection
     # Set tracking_mode to "global_moments" to revert to legacy whole-ROI moments
     tracking_mode: "sliding_window"
-    num_slices: 5
+    num_slices: 6
     max_contour_jump_ratio: 0.35
     intersection_width_ratio: 1.85
+    camera_x_m: 0.045
     camera_height_m: 0.085
     camera_pitch_rad: 0.4887
     camera_hfov_rad: 1.0856
     line_width_m: 0.12
+
+    # Bird's-Eye View Homography (Inverse Perspective Mapping)
+    ipm_enabled: true
+    bev_x_min_m: 0.12
+    bev_x_max_m: 0.56
+    bev_half_width_m: 0.36
+    bev_px_per_m: 500.0
+    lookahead_dist_m: 0.34
+    bev_inter_width_ratio: 2.35
+    bev_max_slice_step_ratio: 0.15
 
 
 node_motion_controller:
   ros__parameters:
     use_sim_time: true
 
-    # PID Steering Gains for TurtleBot3 Burger (wheel_separation: 0.160m)
+    # Control Law: "stanley" (metric BEV), "pure_pursuit" (metric lookahead), or "pid"
+    controller_mode: "stanley"
+
+    # PID Steering Gains (used when controller_mode == "pid" or fallback)
     kp: 1.15
     ki: 0.01
     kd: 0.22
     integral_max: 0.40
+
+    # Stanley Controller Gains (metric y_cte_m + heading psi_rad)
+    stanley_k_head: 0.85
+    stanley_k_lat: 1.05
+    stanley_k_cte: 1.60
+    stanley_v_soft: 0.20
+    stanley_k_d_cte: 0.08
+
+    # Pure Pursuit Controller Gains (metric lookahead L_x, L_y)
+    pp_gain: 1.15
+    pp_min_v_eff: 0.14
+    pp_curvature_slowdown: 0.45
 
     # Dynamic Adaptive Speed Profile
     v_max: 0.20                 # Straightaway linear velocity (m/s)
@@ -102,6 +128,7 @@ node_motion_controller:
 node_benchmark_logger:
   ros__parameters:
     use_sim_time: true
+    track_name: "unspecified"
     run_label: "line_follower_run"
     min_lap_distance: 5.0
     lap_radius: 0.35

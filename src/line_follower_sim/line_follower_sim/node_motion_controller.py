@@ -26,7 +26,7 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from rclpy.signals import SignalHandlerOptions
-from geometry_msgs.msg import Twist
+from geometry_msgs.msg import Point, Twist, Vector3
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Bool, Float32, String
@@ -57,11 +57,26 @@ class MotionControllerNode(Node):
     def __init__(self):
         super().__init__('node_motion_controller')
 
-        # PID Parameters
+        # Controller Law Selection: "stanley", "pure_pursuit", or "pid"
+        self.declare_parameter('controller_mode', 'stanley')
+
+        # PID Parameters (used when controller_mode == "pid" or fallback)
         self.declare_parameter('kp', 1.15)
         self.declare_parameter('ki', 0.01)
         self.declare_parameter('kd', 0.22)
         self.declare_parameter('integral_max', 0.40)
+
+        # Stanley Controller Parameters (metric y_cte_m + heading psi_rad)
+        self.declare_parameter('stanley_k_head', 0.85)
+        self.declare_parameter('stanley_k_lat', 1.05)
+        self.declare_parameter('stanley_k_cte', 1.60)
+        self.declare_parameter('stanley_v_soft', 0.20)
+        self.declare_parameter('stanley_k_d_cte', 0.08)
+
+        # Pure Pursuit Parameters (metric lookahead L_x, L_y)
+        self.declare_parameter('pp_gain', 1.15)
+        self.declare_parameter('pp_min_v_eff', 0.14)
+        self.declare_parameter('pp_curvature_slowdown', 0.45)
 
         # Velocity & Adaptive Speed Parameters
         self.declare_parameter('v_max', 0.20)
@@ -120,6 +135,17 @@ class MotionControllerNode(Node):
         self.integral_error = 0.0
         self.derivative_filtered = 0.0
 
+        # Metric BEV Pose & Lookahead State (#1 & #2)
+        self.y_cte_m = 0.0
+        self.last_y_cte_m = 0.0
+        self.d_cte_filtered = 0.0
+        self.psi_rad = 0.0
+        self.pose_error_received = False
+
+        self.lookahead_x_m = 0.35
+        self.lookahead_y_m = 0.0
+        self.lookahead_valid = False
+
         self.last_vision_msg_time = None
         self.line_lost_start_time = None
         self.search_start_time = None
@@ -176,6 +202,8 @@ class MotionControllerNode(Node):
         self.pub_status = self.create_publisher(String, '/line_follower/status', 10)
 
         self.create_subscription(Float32, '/line/error', self.error_callback, 10)
+        self.create_subscription(Vector3, '/line/pose_error', self.pose_error_callback, 10)
+        self.create_subscription(Point, '/line/lookahead_point', self.lookahead_callback, 10)
         self.create_subscription(Bool, '/line/detected', self.detected_callback, 10)
         self.create_subscription(Bool, '/line/intersection', self.intersection_callback, 10)
         self.create_subscription(LaserScan, '/scan', self.scan_callback, sensor_qos)
@@ -185,13 +213,27 @@ class MotionControllerNode(Node):
         self.status_log_counter = 0
 
         self.get_logger().info(
-            'MotionControllerNode initialized (PID + Intersection Lock + Coasting + LiDAR Bypass).'
+            f'MotionControllerNode initialized (Mode={self.get_parameter("controller_mode").value} '
+            f'+ Intersection Lock + Coasting + LiDAR Bypass).'
         )
 
     def error_callback(self, msg: Float32):
         self.current_error = float(msg.data)
         if abs(self.current_error) > 0.03:
             self.last_error_sign = 1.0 if self.current_error >= 0.0 else -1.0
+
+    def pose_error_callback(self, msg: Vector3):
+        self.y_cte_m = float(msg.x)
+        self.psi_rad = float(msg.y)
+        self.pose_error_received = True
+        if abs(self.y_cte_m) > 0.01:
+            # y_cte_m > 0 means line on LEFT (-1.0), < 0 means line on RIGHT (+1.0)
+            self.last_error_sign = -1.0 if self.y_cte_m >= 0.0 else 1.0
+
+    def lookahead_callback(self, msg: Point):
+        self.lookahead_x_m = float(msg.x)
+        self.lookahead_y_m = float(msg.y)
+        self.lookahead_valid = bool(msg.z > 0.5)
 
     def detected_callback(self, msg: Bool):
         now = time.monotonic()
@@ -526,6 +568,70 @@ class MotionControllerNode(Node):
         elif (now - self.search_start_time) > search_timeout:
             self.set_state(self.STATE_STOPPED)
 
+    def _compute_tracking_targets(self, dt: float, v_min: float, v_max: float, w_max: float):
+        """
+        Compute (v_target, w_target) using configured control law:
+          - "stanley"      : Metric heading + speed-softened cross-track control
+          - "pure_pursuit" : Geometric lookahead curvature steering
+          - "pid"          : Normalized error PID (also fallback if metric topics unavailable)
+        """
+        ctrl_mode = str(self.get_parameter('controller_mode').value).strip().lower()
+        slowdown = float(self.get_parameter('curve_slowdown_gain').value)
+
+        if ctrl_mode == 'stanley' and self.pose_error_received:
+            k_head = float(self.get_parameter('stanley_k_head').value)
+            k_lat = float(self.get_parameter('stanley_k_lat').value)
+            k_cte = float(self.get_parameter('stanley_k_cte').value)
+            v_soft = float(self.get_parameter('stanley_v_soft').value)
+            k_d_cte = float(self.get_parameter('stanley_k_d_cte').value)
+
+            raw_d_cte = (self.y_cte_m - self.last_y_cte_m) / dt
+            self.d_cte_filtered = 0.7 * self.d_cte_filtered + 0.3 * raw_d_cte
+            self.last_y_cte_m = self.y_cte_m
+            self.last_error = self.current_error
+
+            cross_term = math.atan2(k_cte * self.y_cte_m, max(0.05, abs(self.last_v)) + v_soft)
+            w_raw = k_head * self.psi_rad + k_lat * cross_term + k_d_cte * self.d_cte_filtered
+            w_target = max(-w_max, min(w_max, w_raw))
+
+            severity = max(abs(self.current_error), 0.70 * min(1.0, abs(self.psi_rad)))
+            speed_scale = max(0.0, 1.0 - slowdown * severity)
+            v_target = max(v_min, min(v_max, v_min + (v_max - v_min) * speed_scale))
+            return v_target, w_target
+
+        if ctrl_mode == 'pure_pursuit' and self.lookahead_valid:
+            pp_gain = float(self.get_parameter('pp_gain').value)
+            pp_min_v_eff = float(self.get_parameter('pp_min_v_eff').value)
+            pp_slow = float(self.get_parameter('pp_curvature_slowdown').value)
+
+            ld_sq = max(0.04, self.lookahead_x_m ** 2 + self.lookahead_y_m ** 2)
+            kappa = (2.0 * self.lookahead_y_m) / ld_sq
+            self.last_error = self.current_error
+
+            v_target = max(v_min, min(v_max, v_max / (1.0 + pp_slow * abs(kappa))))
+            v_eff = max(v_target, pp_min_v_eff)
+            w_target = max(-w_max, min(w_max, pp_gain * v_eff * kappa))
+            return v_target, w_target
+
+        # Legacy PID controller (also safe fallback before metric topics arrive)
+        kp = float(self.get_parameter('kp').value)
+        ki = float(self.get_parameter('ki').value)
+        kd = float(self.get_parameter('kd').value)
+        i_max = float(self.get_parameter('integral_max').value)
+
+        e = self.current_error
+        self.integral_error = max(-i_max, min(i_max, self.integral_error + e * dt))
+        raw_deriv = (e - self.last_error) / dt
+        self.derivative_filtered = 0.7 * self.derivative_filtered + 0.3 * raw_deriv
+        self.last_error = e
+
+        w_raw = -(kp * e + ki * self.integral_error + kd * self.derivative_filtered)
+        w_target = max(-w_max, min(w_max, w_raw))
+
+        speed_scale = max(0.0, 1.0 - slowdown * abs(e))
+        v_target = max(v_min, min(v_max, v_min + (v_max - v_min) * speed_scale))
+        return v_target, w_target
+
     def control_loop(self):
         now = time.monotonic()
         dt = max(1e-3, min(0.1, now - self.last_control_time))
@@ -577,26 +683,10 @@ class MotionControllerNode(Node):
         # 4. Compute Velocity Commands per Active State
         v_max = float(self.get_parameter('v_max').value)
         v_min = float(self.get_parameter('v_min').value)
+        w_max = float(self.get_parameter('w_max').value)
 
         if self.state == self.STATE_TRACKING:
-            kp = float(self.get_parameter('kp').value)
-            ki = float(self.get_parameter('ki').value)
-            kd = float(self.get_parameter('kd').value)
-            i_max = float(self.get_parameter('integral_max').value)
-            w_max = float(self.get_parameter('w_max').value)
-            slowdown = float(self.get_parameter('curve_slowdown_gain').value)
-
-            e = self.current_error
-            self.integral_error = max(-i_max, min(i_max, self.integral_error + e * dt))
-            raw_deriv = (e - self.last_error) / dt
-            self.derivative_filtered = 0.7 * self.derivative_filtered + 0.3 * raw_deriv
-            self.last_error = e
-
-            w_raw = -(kp * e + ki * self.integral_error + kd * self.derivative_filtered)
-            w_target = max(-w_max, min(w_max, w_raw))
-
-            speed_scale = max(0.0, 1.0 - slowdown * abs(e))
-            v_target = max(v_min, min(v_max, v_min + (v_max - v_min) * speed_scale))
+            v_target, w_target = self._compute_tracking_targets(dt, v_min, v_max, w_max)
             v_cmd, w_cmd = self.apply_slew_rate(v_target, w_target, dt)
 
         elif self.state == self.STATE_INTERSECTION_LOCK:

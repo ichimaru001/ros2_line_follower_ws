@@ -28,6 +28,7 @@ def generate_launch_description():
     use_sim_time = LaunchConfiguration('use_sim_time')
     use_rviz = LaunchConfiguration('use_rviz')
     enable_benchmark = LaunchConfiguration('enable_benchmark')
+    track = LaunchConfiguration('track')
 
     detector_node = Node(
         package='line_follower_sim',
@@ -50,7 +51,7 @@ def generate_launch_description():
         executable='node_benchmark_logger',
         name='node_benchmark_logger',
         output='screen',
-        parameters=[params_file, {'use_sim_time': use_sim_time}],
+        parameters=[params_file, {'use_sim_time': use_sim_time, 'track_name': track}],
         condition=IfCondition(enable_benchmark),
     )
 
@@ -84,6 +85,11 @@ def generate_launch_description():
             'enable_benchmark',
             default_value='true',
             description='Launch Automated Lap Benchmark Logger node',
+        ),
+        DeclareLaunchArgument(
+            'track',
+            default_value='unspecified',
+            description='Track label recorded in benchmark CSV and telemetry',
         ),
         detector_node,
         controller_node,
