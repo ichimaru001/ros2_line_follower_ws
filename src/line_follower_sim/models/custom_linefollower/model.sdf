@@ -1,0 +1,529 @@
+<?xml version="1.0" ?>
+<sdf version="1.6">
+  <model name="custom_linefollower">
+    <pose>0.0 0.0 0.0 0.0 0.0 0.0</pose>
+
+    <link name="base_footprint"/>
+
+    <!-- Main PCB Chassis + Electronics + Reflectance Sensor Bar + Geared Motors + Sensor Mounts -->
+    <link name="base_link">
+      <pose>0.015 0.0 0.017 0 0 0</pose>
+      <inertial>
+        <pose>0.020 0.0 0.010 0 0 0</pose>
+        <mass>0.65</mass>
+        <inertia>
+          <ixx>0.0015</ixx><ixy>0.0</ixy><ixz>0.0</ixz>
+          <iyy>0.0022</iyy><iyz>0.0</iyz>
+          <izz>0.0030</izz>
+        </inertia>
+      </inertial>
+
+      <!-- Simplified Box Collisions for Fast, Stable Physics -->
+      <collision name="pcb_collision">
+        <pose>0.045 0.0 0.003 0 0 0</pose>
+        <geometry><box><size>0.160 0.118 0.006</size></box></geometry>
+      </collision>
+      <collision name="electronics_collision">
+        <pose>0.034 0.0 0.012 0 0 0</pose>
+        <geometry><box><size>0.132 0.078 0.018</size></box></geometry>
+      </collision>
+
+      <!-- Visual 1: Blue PCB Chassis -->
+      <visual name="pcb_chassis_visual">
+        <pose>0 0 0 0 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://custom_linefollower/meshes/base_link_-_PCB_chassis_1.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.10 0.22 0.48 1.0</ambient>
+          <diffuse>0.14 0.30 0.62 1.0</diffuse>
+          <specular>0.2 0.2 0.2 1.0</specular>
+        </material>
+      </visual>
+
+      <!-- Visual 2: Electronics & Battery Housing -->
+      <visual name="electronics_visual">
+        <pose>0 0 0 0 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://custom_linefollower/meshes/Electronics_and_battery_1.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.42 0.42 0.45 1.0</ambient>
+          <diffuse>0.58 0.58 0.62 1.0</diffuse>
+        </material>
+      </visual>
+
+      <!-- Visual 3: Curved Downward-Facing Reflectance Sensor Bar (Preserved) -->
+      <visual name="reflectance_bar_visual">
+        <pose>0 0 0 0 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://custom_linefollower/meshes/Downward-facing_reflectance_array_1.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.08 0.22 0.14 1.0</ambient>
+          <diffuse>0.12 0.32 0.20 1.0</diffuse>
+        </material>
+      </visual>
+
+      <!-- Visual 4 & 5: Left & Right Geared Drive Motors -->
+      <visual name="left_motor_visual">
+        <pose>-0.015 0.044 0.0 -1.570796 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://custom_linefollower/meshes/left_motor_-_geared_drive_1.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.65 0.67 0.70 1.0</ambient>
+          <diffuse>0.78 0.80 0.84 1.0</diffuse>
+        </material>
+      </visual>
+      <visual name="right_motor_visual">
+        <pose>-0.015 -0.044 0.0 -1.570796 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://custom_linefollower/meshes/right_motor_-_geared_drive_1.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.65 0.67 0.70 1.0</ambient>
+          <diffuse>0.78 0.80 0.84 1.0</diffuse>
+        </material>
+      </visual>
+
+      <!-- Visual 6: Front Ball Caster Housing -->
+      <visual name="caster_housing_visual">
+        <pose>0.088 0.0 0.0 0 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://custom_linefollower/meshes/Front_ball_caster_1.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.55 0.57 0.60 1.0</ambient>
+          <diffuse>0.70 0.72 0.75 1.0</diffuse>
+        </material>
+      </visual>
+
+      <!-- Low-Profile Sleek Sensor Mounting Brackets -->
+      <!-- Angled front camera arm from PCB/electronics bridge (x=0.088,z=0.016) to camera (x=0.110,z=0.033) -->
+      <visual name="camera_arm_visual">
+        <pose>0.098 0.0 0.023 0 0.65 0</pose>
+        <geometry><box><size>0.008 0.016 0.024</size></box></geometry>
+        <material>
+          <ambient>0.12 0.14 0.18 1.0</ambient>
+          <diffuse>0.20 0.22 0.26 1.0</diffuse>
+        </material>
+      </visual>
+      <!-- Low-profile LiDAR mounting collar flush on Electronics & Battery top (z_base=0.0164..0.040) -->
+      <visual name="lidar_pedestal_visual">
+        <pose>0.0 0.0 0.028 0 0 0</pose>
+        <geometry><cylinder><radius>0.019</radius><length>0.024</length></cylinder></geometry>
+        <material>
+          <ambient>0.12 0.13 0.16 1.0</ambient>
+          <diffuse>0.20 0.22 0.26 1.0</diffuse>
+        </material>
+      </visual>
+    </link>
+
+    <!-- Front Ball Caster Sphere (Radius = 0.0045 m, Zero Friction) -->
+    <link name="caster_front_link">
+      <pose>0.103 0.0 0.0045 0 0 0</pose>
+      <inertial>
+        <mass>0.015</mass>
+        <inertia>
+          <ixx>1.2e-7</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>1.2e-7</iyy><iyz>0</iyz><izz>1.2e-7</izz>
+        </inertia>
+      </inertial>
+      <collision name="caster_collision">
+        <geometry><sphere><radius>0.0045</radius></sphere></geometry>
+        <surface>
+          <friction>
+            <ode><mu>0.0</mu><mu2>0.0</mu2></ode>
+          </friction>
+          <contact>
+            <ode><soft_cfm>0.0</soft_cfm><soft_erp>0.2</soft_erp><kp>1e+5</kp><kd>10.0</kd><max_vel>0.01</max_vel><min_depth>0.0002</min_depth></ode>
+          </contact>
+        </surface>
+      </collision>
+      <visual name="caster_ball_visual">
+        <geometry>
+          <mesh>
+            <uri>model://custom_linefollower/meshes/caster_ball_1.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.75 0.77 0.80 1.0</ambient>
+          <diffuse>0.88 0.90 0.92 1.0</diffuse>
+        </material>
+      </visual>
+    </link>
+
+    <!-- Left Drive Wheel (Axle at X=0.0, Y=+0.05968, Z=0.017, Radius=0.017m) -->
+    <link name="wheel_left_link">
+      <pose>0.0 0.0590 0.017 -1.570796 0 0</pose>
+      <inertial>
+        <pose>0 0 0.00068 0 0 0</pose>
+        <mass>0.10</mass>
+        <inertia>
+          <ixx>1.1e-5</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>1.1e-5</iyy><iyz>0</iyz><izz>2.0e-5</izz>
+        </inertia>
+      </inertial>
+      <collision name="wheel_left_collision">
+        <pose>0 0 0.00068 0 0 0</pose>
+        <geometry><cylinder><radius>0.0170</radius><length>0.0124</length></cylinder></geometry>
+        <surface>
+          <friction>
+            <ode>
+              <mu>100000.0</mu><mu2>100000.0</mu2>
+              <fdir1>0 0 0</fdir1>
+              <slip1>0.0</slip1><slip2>0.0</slip2>
+            </ode>
+          </friction>
+          <contact>
+            <ode><soft_cfm>0</soft_cfm><soft_erp>0.2</soft_erp><kp>1e+5</kp><kd>1.0</kd><max_vel>0.01</max_vel><min_depth>0.001</min_depth></ode>
+          </contact>
+        </surface>
+      </collision>
+      <visual name="wheel_left_visual">
+        <geometry>
+          <mesh>
+            <uri>model://custom_linefollower/meshes/left_wheel_1.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.10 0.10 0.12 1.0</ambient>
+          <diffuse>0.16 0.16 0.18 1.0</diffuse>
+        </material>
+      </visual>
+    </link>
+
+    <!-- Right Drive Wheel (Axle at X=0.0, Y=-0.05968, Z=0.017, Radius=0.017m) -->
+    <link name="wheel_right_link">
+      <pose>0.0 -0.0590 0.017 -1.570796 0 0</pose>
+      <inertial>
+        <pose>0 0 -0.00068 0 0 0</pose>
+        <mass>0.10</mass>
+        <inertia>
+          <ixx>1.1e-5</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>1.1e-5</iyy><iyz>0</iyz><izz>2.0e-5</izz>
+        </inertia>
+      </inertial>
+      <collision name="wheel_right_collision">
+        <pose>0 0 -0.00068 0 0 0</pose>
+        <geometry><cylinder><radius>0.0170</radius><length>0.0124</length></cylinder></geometry>
+        <surface>
+          <friction>
+            <ode>
+              <mu>100000.0</mu><mu2>100000.0</mu2>
+              <fdir1>0 0 0</fdir1>
+              <slip1>0.0</slip1><slip2>0.0</slip2>
+            </ode>
+          </friction>
+          <contact>
+            <ode><soft_cfm>0</soft_cfm><soft_erp>0.2</soft_erp><kp>1e+5</kp><kd>1.0</kd><max_vel>0.01</max_vel><min_depth>0.001</min_depth></ode>
+          </contact>
+        </surface>
+      </collision>
+      <visual name="wheel_right_visual">
+        <geometry>
+          <mesh>
+            <uri>model://custom_linefollower/meshes/right_wheel_1.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
+        <material>
+          <ambient>0.10 0.10 0.12 1.0</ambient>
+          <diffuse>0.16 0.16 0.18 1.0</diffuse>
+        </material>
+      </visual>
+    </link>
+
+    <!-- IMU Link -->
+    <link name="imu_link">
+      <pose>0.015 0.0 0.025 0 0 0</pose>
+      <sensor name="custom_imu" type="imu">
+        <always_on>true</always_on>
+        <update_rate>200</update_rate>
+        <plugin name="custom_imu_plugin" filename="libgazebo_ros_imu_sensor.so">
+          <ros><remapping>~/out:=imu</remapping></ros>
+        </plugin>
+      </sensor>
+    </link>
+
+    <!-- Low-Profile 360-Degree LDS LiDAR Puck Flush Above Battery & Camera (Z=0.064m, Top=0.071m) -->
+    <link name="base_scan">
+      <pose>0.015 0.0 0.064 0 0 0</pose>
+      <inertial>
+        <mass>0.060</mass>
+        <inertia>
+          <ixx>0.0002</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>0.0002</iyy><iyz>0</iyz><izz>0.0002</izz>
+        </inertia>
+      </inertial>
+      <collision name="lidar_sensor_collision">
+        <geometry><cylinder><radius>0.026</radius><length>0.014</length></cylinder></geometry>
+      </collision>
+      <visual name="lidar_base_ring_visual">
+        <pose>0 0 -0.004 0 0 0</pose>
+        <geometry><cylinder><radius>0.026</radius><length>0.006</length></cylinder></geometry>
+        <material>
+          <ambient>0.16 0.17 0.20 1.0</ambient>
+          <diffuse>0.26 0.28 0.32 1.0</diffuse>
+        </material>
+      </visual>
+      <visual name="lidar_optic_band_visual">
+        <pose>0 0 0.001 0 0 0</pose>
+        <geometry><cylinder><radius>0.0235</radius><length>0.006</length></cylinder></geometry>
+        <material>
+          <ambient>0.05 0.05 0.07 1.0</ambient>
+          <diffuse>0.10 0.10 0.12 1.0</diffuse>
+          <specular>0.6 0.6 0.6 1.0</specular>
+        </material>
+      </visual>
+      <visual name="lidar_top_cap_visual">
+        <pose>0 0 0.0055 0 0 0</pose>
+        <geometry><cylinder><radius>0.025</radius><length>0.004</length></cylinder></geometry>
+        <material>
+          <ambient>0.14 0.22 0.38 1.0</ambient>
+          <diffuse>0.20 0.34 0.58 1.0</diffuse>
+        </material>
+      </visual>
+      <sensor name="hls_lfcd_lds" type="ray">
+        <always_on>true</always_on>
+        <visualize>false</visualize>
+        <update_rate>8</update_rate>
+        <ray>
+          <scan>
+            <horizontal>
+              <samples>360</samples>
+              <resolution>1.0</resolution>
+              <min_angle>0.0</min_angle>
+              <max_angle>6.28</max_angle>
+            </horizontal>
+          </scan>
+          <range>
+            <min>0.09</min>
+            <max>3.5</max>
+            <resolution>0.015</resolution>
+          </range>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>0.008</stddev>
+          </noise>
+        </ray>
+        <plugin name="custom_laserscan" filename="libgazebo_ros_ray_sensor.so">
+          <ros><remapping>~/out:=scan</remapping></ros>
+          <output_type>sensor_msgs/LaserScan</output_type>
+          <frame_name>base_scan</frame_name>
+        </plugin>
+      </sensor>
+    </link>
+
+    <!-- Low-Profile Tilted Front Camera Pod Above Sensor Bar (X=0.125m, Z=0.050m, Pitch=0.5236 rad, Top=0.0555m) -->
+    <link name="camera_link">
+      <pose>0.125 0.0 0.050 0 0.5236 0</pose>
+      <inertial>
+        <mass>0.010</mass>
+        <inertia>
+          <ixx>0.0001</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>0.0001</iyy><iyz>0</iyz><izz>0.0001</izz>
+        </inertia>
+      </inertial>
+      <visual name="camera_housing_visual">
+        <geometry><box><size>0.010 0.022 0.011</size></box></geometry>
+        <material>
+          <ambient>0.12 0.14 0.18 1.0</ambient>
+          <diffuse>0.20 0.22 0.28 1.0</diffuse>
+        </material>
+      </visual>
+      <visual name="camera_lens_visual">
+        <pose>0.0055 0 0 0 1.570796 0</pose>
+        <geometry><cylinder><radius>0.0042</radius><length>0.004</length></cylinder></geometry>
+        <material>
+          <ambient>0.05 0.15 0.35 1.0</ambient>
+          <diffuse>0.10 0.30 0.65 1.0</diffuse>
+          <specular>0.7 0.7 0.7 1.0</specular>
+        </material>
+      </visual>
+    </link>
+
+    <link name="camera_rgb_optical_frame">
+      <pose>0.125 0.0 0.050 0 0.5236 0</pose>
+      <inertial>
+        <mass>0.001</mass>
+        <inertia>
+          <ixx>0.0001</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>0.0001</iyy><iyz>0</iyz><izz>0.0001</izz>
+        </inertia>
+      </inertial>
+      <sensor name="camera" type="camera">
+        <always_on>true</always_on>
+        <visualize>true</visualize>
+        <update_rate>30</update_rate>
+        <camera name="custom_cam">
+          <horizontal_fov>1.320</horizontal_fov>
+          <image>
+            <width>640</width>
+            <height>480</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.03</near>
+            <far>100</far>
+          </clip>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>0.004</stddev>
+          </noise>
+        </camera>
+        <plugin name="camera_driver" filename="libgazebo_ros_camera.so">
+          <ros>
+            <remapping>~/image_raw:=/camera/image_raw</remapping>
+            <remapping>~/camera_info:=/camera/camera_info</remapping>
+            <remapping>image_raw:=/camera/image_raw</remapping>
+            <remapping>camera_info:=/camera/camera_info</remapping>
+          </ros>
+          <camera_name>camera</camera_name>
+          <frame_name>camera_rgb_optical_frame</frame_name>
+        </plugin>
+      </sensor>
+    </link>
+
+    <!-- Virtual Downward-Facing 8-Channel IR Reflectance Bar Sensor (over PCB bar X=0.125m) -->
+    <link name="ir_bar_optical_frame">
+      <pose>0.125 0.0 0.060 0 1.570796 0</pose>
+      <inertial>
+        <mass>0.001</mass>
+        <inertia>
+          <ixx>0.0001</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>0.0001</iyy><iyz>0</iyz><izz>0.0001</izz>
+        </inertia>
+      </inertial>
+      <sensor name="ir_bar_sensor" type="camera">
+        <always_on>true</always_on>
+        <visualize>false</visualize>
+        <update_rate>30</update_rate>
+        <camera name="ir_bar_cam">
+          <horizontal_fov>2.05</horizontal_fov>
+          <image>
+            <width>160</width>
+            <height>32</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.048</near>
+            <far>2.0</far>
+          </clip>
+        </camera>
+        <plugin name="ir_bar_driver" filename="libgazebo_ros_camera.so">
+          <ros>
+            <remapping>~/image_raw:=/ir_bar/image_raw</remapping>
+            <remapping>~/camera_info:=/ir_bar/camera_info</remapping>
+            <remapping>image_raw:=/ir_bar/image_raw</remapping>
+            <remapping>camera_info:=/ir_bar/camera_info</remapping>
+          </ros>
+          <camera_name>ir_bar</camera_name>
+          <frame_name>ir_bar_optical_frame</frame_name>
+        </plugin>
+      </sensor>
+    </link>
+
+    <!-- Joints -->
+    <joint name="base_joint" type="fixed">
+      <parent>base_footprint</parent>
+      <child>base_link</child>
+    </joint>
+
+    <joint name="wheel_left_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>wheel_left_link</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+      </axis>
+    </joint>
+
+    <joint name="wheel_right_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>wheel_right_link</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+      </axis>
+    </joint>
+
+    <joint name="caster_front_joint" type="ball">
+      <parent>base_link</parent>
+      <child>caster_front_link</child>
+    </joint>
+
+    <joint name="imu_joint" type="fixed">
+      <parent>base_link</parent>
+      <child>imu_link</child>
+    </joint>
+
+    <joint name="lidar_joint" type="fixed">
+      <parent>base_link</parent>
+      <child>base_scan</child>
+    </joint>
+
+    <joint name="camera_joint" type="fixed">
+      <parent>base_link</parent>
+      <child>camera_link</child>
+    </joint>
+
+    <joint name="camera_rgb_joint" type="fixed">
+      <parent>camera_link</parent>
+      <child>camera_rgb_optical_frame</child>
+    </joint>
+
+    <joint name="ir_bar_joint" type="fixed">
+      <parent>base_link</parent>
+      <child>ir_bar_optical_frame</child>
+    </joint>
+
+    <!-- Differential Drive & Joint State Publishers -->
+    <plugin name="custom_diff_drive" filename="libgazebo_ros_diff_drive.so">
+      <ros/>
+      <update_rate>30</update_rate>
+      <left_joint>wheel_left_joint</left_joint>
+      <right_joint>wheel_right_joint</right_joint>
+      <wheel_separation>0.1194</wheel_separation>
+      <wheel_diameter>0.0340</wheel_diameter>
+      <max_wheel_torque>12</max_wheel_torque>
+      <max_wheel_acceleration>5.0</max_wheel_acceleration>
+      <command_topic>cmd_vel</command_topic>
+      <publish_odom>true</publish_odom>
+      <publish_odom_tf>true</publish_odom_tf>
+      <publish_wheel_tf>false</publish_wheel_tf>
+      <odometry_topic>odom</odometry_topic>
+      <odometry_frame>odom</odometry_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+    </plugin>
+
+    <plugin name="custom_joint_state" filename="libgazebo_ros_joint_state_publisher.so">
+      <ros><remapping>~/out:=joint_states</remapping></ros>
+      <update_rate>30</update_rate>
+      <joint_name>wheel_left_joint</joint_name>
+      <joint_name>wheel_right_joint</joint_name>
+    </plugin>
+
+  </model>
+</sdf>

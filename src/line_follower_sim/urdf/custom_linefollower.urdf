@@ -1,0 +1,183 @@
+<?xml version="1.0" ?>
+<robot name="custom_linefollower">
+
+  <material name="pcb_blue"><color rgba="0.14 0.30 0.62 1.0"/></material>
+  <material name="electronics_gray"><color rgba="0.55 0.55 0.58 1.0"/></material>
+  <material name="sensor_dark"><color rgba="0.10 0.28 0.18 1.0"/></material>
+  <material name="metal_silver"><color rgba="0.72 0.74 0.78 1.0"/></material>
+  <material name="wheel_black"><color rgba="0.12 0.12 0.14 1.0"/></material>
+  <material name="lidar_optic"><color rgba="0.06 0.06 0.08 1.0"/></material>
+  <material name="lidar_ring"><color rgba="0.24 0.26 0.30 1.0"/></material>
+  <material name="cam_housing"><color rgba="0.18 0.20 0.26 1.0"/></material>
+
+  <link name="base_footprint"/>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0.015 0.0 0.017" rpy="0 0 0"/>
+  </joint>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://line_follower_sim/models/custom_linefollower/meshes/base_link_-_PCB_chassis_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="pcb_blue"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://line_follower_sim/models/custom_linefollower/meshes/Electronics_and_battery_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="electronics_gray"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://line_follower_sim/models/custom_linefollower/meshes/Downward-facing_reflectance_array_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="sensor_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.015 0.044 0.0" rpy="-1.570796 0 0"/>
+      <geometry>
+        <mesh filename="package://line_follower_sim/models/custom_linefollower/meshes/left_motor_-_geared_drive_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="metal_silver"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.015 -0.044 0.0" rpy="-1.570796 0 0"/>
+      <geometry>
+        <mesh filename="package://line_follower_sim/models/custom_linefollower/meshes/right_motor_-_geared_drive_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="metal_silver"/>
+    </visual>
+    <visual>
+      <origin xyz="0.088 0.0 0.0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://line_follower_sim/models/custom_linefollower/meshes/Front_ball_caster_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="metal_silver"/>
+    </visual>
+    <visual>
+      <origin xyz="0.098 0.0 0.023" rpy="0 0.65 0"/>
+      <geometry><box size="0.008 0.016 0.024"/></geometry>
+      <material name="cam_housing"/>
+    </visual>
+    <visual>
+      <origin xyz="0.0 0.0 0.028" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.019" length="0.024"/></geometry>
+      <material name="cam_housing"/>
+    </visual>
+    <inertial>
+      <origin xyz="0.020 0.0 0.010" rpy="0 0 0"/>
+      <mass value="0.58"/>
+      <inertia ixx="0.0012" ixy="0" ixz="0" iyy="0.0018" iyz="0" izz="0.0024"/>
+    </inertial>
+  </link>
+
+  <joint name="wheel_left_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="wheel_left_link"/>
+    <origin xyz="-0.015 0.0590 0.0" rpy="-1.570796 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+  <link name="wheel_left_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://line_follower_sim/models/custom_linefollower/meshes/left_wheel_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="wheel_black"/>
+    </visual>
+  </link>
+
+  <joint name="wheel_right_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="wheel_right_link"/>
+    <origin xyz="-0.015 -0.0590 0.0" rpy="-1.570796 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+  <link name="wheel_right_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://line_follower_sim/models/custom_linefollower/meshes/right_wheel_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="wheel_black"/>
+    </visual>
+  </link>
+
+  <joint name="caster_front_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="caster_front_link"/>
+    <origin xyz="0.088 0.0 -0.0125" rpy="0 0 0"/>
+  </joint>
+  <link name="caster_front_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://line_follower_sim/models/custom_linefollower/meshes/caster_ball_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="metal_silver"/>
+    </visual>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0.0 0.0 0.008" rpy="0 0 0"/>
+  </joint>
+  <link name="imu_link"/>
+
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="base_scan"/>
+    <origin xyz="0.0 0.0 0.047" rpy="0 0 0"/>
+  </joint>
+  <link name="base_scan">
+    <visual>
+      <origin xyz="0 0 -0.004" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.026" length="0.006"/></geometry>
+      <material name="lidar_ring"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.001" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.0235" length="0.006"/></geometry>
+      <material name="lidar_optic"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.0055" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.025" length="0.004"/></geometry>
+      <material name="pcb_blue"/>
+    </visual>
+  </link>
+
+  <joint name="camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0.110 0.0 0.033" rpy="0 0.5236 0"/>
+  </joint>
+  <link name="camera_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.010 0.022 0.011"/></geometry>
+      <material name="cam_housing"/>
+    </visual>
+    <visual>
+      <origin xyz="0.0055 0 0" rpy="0 1.570796 0"/>
+      <geometry><cylinder radius="0.0042" length="0.004"/></geometry>
+      <material name="pcb_blue"/>
+    </visual>
+  </link>
+
+  <joint name="camera_rgb_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_rgb_optical_frame"/>
+    <origin xyz="0.005 0 0" rpy="-1.57 0 -1.57"/>
+  </joint>
+  <link name="camera_rgb_optical_frame"/>
+
+</robot>

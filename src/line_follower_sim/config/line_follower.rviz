@@ -58,6 +58,69 @@ Visualization Manager:
         Reliability Policy: Best Effort
         Value: /scan
       Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: BEV Trajectory & Lookahead
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /line/bev_markers
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Driven Path & Safety Zones
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /line_follower/markers
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: IR Sensor Bar LEDs
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /ir_bar/markers
+      Value: true
+    - Alpha: 0.65
+      Buffer Length: 1
+      Class: rviz_default_plugins/Path
+      Color: 220; 220; 220
+      Enabled: false
+      Head Diameter: 0.08
+      Head Length: 0.1
+      Length: 0.15
+      Line Style: Lines
+      Line Width: 0.02
+      Name: Odom Path (Nav)
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0.01
+      Pose Color: 255; 85; 255
+      Pose Style: None
+      Radius: 0.02
+      Shaft Diameter: 0.03
+      Shaft Length: 0.08
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /line_follower/path
+      Value: false
     - Class: rviz_default_plugins/Image
       Enabled: true
       Max Value: 1
@@ -87,7 +150,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 1.6
+      Distance: 2.3
       Enable Stereo Rendering:
         Value: false
       Focal Point:
@@ -97,7 +160,7 @@ Visualization Manager:
       Focal Shape Size: 0.05
       Name: Current View
       Near Clip Distance: 0.01
-      Pitch: 0.55
+      Pitch: 0.65
       Target Frame: base_footprint
       Value: Orbit (rviz)
       Yaw: 3.5

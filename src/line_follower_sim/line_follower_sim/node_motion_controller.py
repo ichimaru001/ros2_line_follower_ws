@@ -27,10 +27,11 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from rclpy.signals import SignalHandlerOptions
-from geometry_msgs.msg import Point, Twist, Vector3
-from nav_msgs.msg import Odometry
+from geometry_msgs.msg import Point, PoseStamped, Twist, Vector3
+from nav_msgs.msg import Odometry, Path
 from sensor_msgs.msg import LaserScan
-from std_msgs.msg import Bool, Float32, String
+from std_msgs.msg import Bool, ColorRGBA, Float32, String
+from visualization_msgs.msg import Marker, MarkerArray
 
 
 def _normalize_angle(angle: float) -> float:
@@ -68,6 +69,11 @@ class MotionControllerNode(Node):
         self.declare_parameter('ki', 0.01)
         self.declare_parameter('kd', 0.22)
         self.declare_parameter('integral_max', 0.40)
+
+        # Virtual 8-Channel IR-Array PID Parameters (controller_mode == "ir_pid")
+        self.declare_parameter('kp_ir', 1.45)
+        self.declare_parameter('ki_ir', 0.02)
+        self.declare_parameter('kd_ir', 0.28)
 
         # Stanley Controller Parameters (metric y_cte_m + heading psi_rad)
         self.declare_parameter('stanley_k_head', 0.85)
@@ -151,6 +157,10 @@ class MotionControllerNode(Node):
         self.declare_parameter('avoid_pass_clear_dist', 0.48)
         self.declare_parameter('avoid_min_pass_dist', 0.26)
         self.declare_parameter('avoid_outer_guard_dist', 0.26)
+
+        # RViz2 3D Visualization Overlay
+        self.declare_parameter('enable_rviz_markers', True)
+        self.declare_parameter('rviz_path_max_points', 1200)
 
         # Internal State Variables
         self.state = self.STATE_STOPPED
@@ -248,6 +258,15 @@ class MotionControllerNode(Node):
 
         self.pub_cmd = self.create_publisher(Twist, '/cmd_vel', 10)
         self.pub_status = self.create_publisher(String, '/line_follower/status', 10)
+        self.pub_path = self.create_publisher(Path, '/line_follower/path', 10)
+        self.pub_markers = self.create_publisher(MarkerArray, '/line_follower/markers', 10)
+
+        max_path_pts = max(100, int(self.get_parameter('rviz_path_max_points').value))
+        self.path_points = deque(maxlen=max_path_pts)
+        self.path_colors = deque(maxlen=max_path_pts)
+        self.nav_poses = deque(maxlen=max_path_pts)
+        self.last_path_xy = None
+        self.rviz_pub_counter = 0
 
         self.create_subscription(Float32, '/line/error', self.error_callback, 10)
         self.create_subscription(Vector3, '/line/pose_error', self.pose_error_callback, 10)
@@ -256,6 +275,8 @@ class MotionControllerNode(Node):
         self.create_subscription(Bool, '/line/detected', self.detected_callback, 10)
         self.create_subscription(Bool, '/line/intersection', self.intersection_callback, 10)
         self.create_subscription(String, '/line/marker', self.marker_callback, 10)
+        self.create_subscription(Float32, '/ir_bar/error', self.ir_error_callback, 10)
+        self.create_subscription(Bool, '/ir_bar/detected', self.ir_detected_callback, 10)
         self.create_subscription(LaserScan, '/scan', self.scan_callback, sensor_qos)
         self.create_subscription(Odometry, '/odom', self.odom_callback, 10)
 
@@ -267,7 +288,12 @@ class MotionControllerNode(Node):
             f'+ Intersection Lock + Coasting + LiDAR Bypass).'
         )
 
+    def _is_ir_mode(self) -> bool:
+        return str(self.get_parameter('controller_mode').value).strip().lower() == 'ir_pid'
+
     def error_callback(self, msg: Float32):
+        if self._is_ir_mode():
+            return
         self.current_error = float(msg.data)
         if abs(self.current_error) > 0.03:
             self.last_error_sign = 1.0 if self.current_error >= 0.0 else -1.0
@@ -276,7 +302,7 @@ class MotionControllerNode(Node):
         self.y_cte_m = float(msg.x)
         self.psi_rad = float(msg.y)
         self.pose_error_received = True
-        if abs(self.y_cte_m) > 0.01:
+        if not self._is_ir_mode() and abs(self.y_cte_m) > 0.01:
             # y_cte_m > 0 means line on LEFT (-1.0), < 0 means line on RIGHT (+1.0)
             self.last_error_sign = -1.0 if self.y_cte_m >= 0.0 else 1.0
 
@@ -290,6 +316,28 @@ class MotionControllerNode(Node):
         self.curvature_received = True
 
     def detected_callback(self, msg: Bool):
+        if self._is_ir_mode():
+            return
+        now = time.monotonic()
+        self.last_vision_msg_time = now
+        if msg.data:
+            self.line_detected = True
+            self.line_lost_start_time = None
+        else:
+            if self.line_detected and self.line_lost_start_time is None:
+                self.line_lost_start_time = now
+            self.line_detected = False
+
+    def ir_error_callback(self, msg: Float32):
+        if not self._is_ir_mode():
+            return
+        self.current_error = float(msg.data)
+        if abs(self.current_error) > 0.03:
+            self.last_error_sign = 1.0 if self.current_error >= 0.0 else -1.0
+
+    def ir_detected_callback(self, msg: Bool):
+        if not self._is_ir_mode():
+            return
         now = time.monotonic()
         self.last_vision_msg_time = now
         if msg.data:
@@ -481,6 +529,16 @@ class MotionControllerNode(Node):
         step_dist = math.hypot(x - self.last_xy[0], y - self.last_xy[1])
         self.total_distance += step_dist
         self.last_xy = (x, y)
+
+        if self.last_path_xy is None or math.hypot(x - self.last_path_xy[0], y - self.last_path_xy[1]) >= 0.06:
+            self.last_path_xy = (x, y)
+            self.path_points.append(Point(x=float(x), y=float(y), z=0.015))
+            self.path_colors.append(self._state_color_rgba())
+            ps = PoseStamped()
+            ps.header = msg.header
+            ps.header.frame_id = 'odom'
+            ps.pose = msg.pose.pose
+            self.nav_poses.append(ps)
 
         dist_from_start = math.hypot(x - self.start_xy[0], y - self.start_xy[1])
         dist_this_lap = self.total_distance - self.lap_start_distance
@@ -758,6 +816,7 @@ class MotionControllerNode(Node):
         turn_bias_active = (self.marker_turn_dir is not None) and (now < self.marker_turn_until)
         if (
             enable_inter_lock
+            and not self._is_ir_mode()
             and not turn_bias_active
             and self.state == self.STATE_TRACKING
             and self.intersection_active
@@ -805,15 +864,38 @@ class MotionControllerNode(Node):
         elif (now - self.search_start_time) > search_timeout:
             self.set_state(self.STATE_STOPPED)
 
+    def _compute_pid_targets(self, kp: float, ki: float, kd: float, i_max: float, slowdown: float,
+                             dt: float, v_min: float, v_max: float, w_max: float):
+        e = self.current_error
+        self.integral_error = max(-i_max, min(i_max, self.integral_error + e * dt))
+        raw_deriv = (e - self.last_error) / dt
+        self.derivative_filtered = 0.7 * self.derivative_filtered + 0.3 * raw_deriv
+        self.last_error = e
+
+        w_raw = -(kp * e + ki * self.integral_error + kd * self.derivative_filtered)
+        w_target = max(-w_max, min(w_max, w_raw))
+
+        speed_scale = max(0.0, 1.0 - slowdown * abs(e))
+        v_target = max(v_min, min(v_max, v_min + (v_max - v_min) * speed_scale))
+        return v_target, w_target
+
     def _compute_tracking_targets(self, dt: float, v_min: float, v_max: float, w_max: float):
         """
         Compute (v_target, w_target) using configured control law:
           - "stanley"      : Metric heading + speed-softened cross-track control
           - "pure_pursuit" : Geometric lookahead curvature steering
-          - "pid"          : Normalized error PID (also fallback if metric topics unavailable)
+          - "ir_pid"       : Virtual 8-channel downward IR array PID (no lookahead)
+          - "pid"          : Normalized camera error PID (also fallback if metric topics unavailable)
         """
         ctrl_mode = str(self.get_parameter('controller_mode').value).strip().lower()
         slowdown = float(self.get_parameter('curve_slowdown_gain').value)
+
+        if ctrl_mode == 'ir_pid':
+            kp_ir = float(self.get_parameter('kp_ir').value)
+            ki_ir = float(self.get_parameter('ki_ir').value)
+            kd_ir = float(self.get_parameter('kd_ir').value)
+            i_max = float(self.get_parameter('integral_max').value)
+            return self._compute_pid_targets(kp_ir, ki_ir, kd_ir, i_max, slowdown, dt, v_min, v_max, w_max)
 
         if ctrl_mode == 'stanley' and self.pose_error_received:
             k_head = float(self.get_parameter('stanley_k_head').value)
@@ -871,19 +953,7 @@ class MotionControllerNode(Node):
         ki = float(self.get_parameter('ki').value)
         kd = float(self.get_parameter('kd').value)
         i_max = float(self.get_parameter('integral_max').value)
-
-        e = self.current_error
-        self.integral_error = max(-i_max, min(i_max, self.integral_error + e * dt))
-        raw_deriv = (e - self.last_error) / dt
-        self.derivative_filtered = 0.7 * self.derivative_filtered + 0.3 * raw_deriv
-        self.last_error = e
-
-        w_raw = -(kp * e + ki * self.integral_error + kd * self.derivative_filtered)
-        w_target = max(-w_max, min(w_max, w_raw))
-
-        speed_scale = max(0.0, 1.0 - slowdown * abs(e))
-        v_target = max(v_min, min(v_max, v_min + (v_max - v_min) * speed_scale))
-        return v_target, w_target
+        return self._compute_pid_targets(kp, ki, kd, i_max, slowdown, dt, v_min, v_max, w_max)
 
     def control_loop(self):
         now = time.monotonic()
@@ -1020,6 +1090,121 @@ class MotionControllerNode(Node):
         if self.status_log_counter >= 60:
             self.status_log_counter = 0
             self.get_logger().info(msg.data)
+
+        self.rviz_pub_counter += 1
+        if (self.rviz_pub_counter % 3 == 0) and bool(self.get_parameter('enable_rviz_markers').value):
+            self._publish_rviz_overlays(v_cmd, state_str)
+
+    def _state_color_rgba(self) -> ColorRGBA:
+        if self.state == self.STATE_AVOIDING:
+            return ColorRGBA(r=0.10, g=0.85, b=1.00, a=0.95)
+        if self.state in (self.STATE_YIELDING, self.STATE_STATION_STOP, self.STATE_HALTED_OBSTACLE):
+            return ColorRGBA(r=1.00, g=0.15, b=0.75, a=0.95)
+        if self.state in (self.STATE_COASTING, self.STATE_SEARCHING):
+            return ColorRGBA(r=1.00, g=0.75, b=0.05, a=0.95)
+        err_abs = min(1.0, abs(self.current_error))
+        if err_abs <= 0.15:
+            return ColorRGBA(r=0.15, g=0.95, b=0.35, a=0.95)
+        t = min(1.0, (err_abs - 0.15) / 0.35)
+        return ColorRGBA(r=0.15 + 0.85 * t, g=0.95 - 0.55 * t, b=0.10, a=0.95)
+
+    @staticmethod
+    def _sector_arc_points(radius: float, start_rad: float, end_rad: float, close_origin: bool = True, steps: int = 12):
+        pts = []
+        if close_origin:
+            pts.append(Point(x=0.0, y=0.0, z=0.012))
+        for i in range(steps + 1):
+            a = start_rad + (end_rad - start_rad) * (i / float(steps))
+            pts.append(Point(x=float(radius * math.cos(a)), y=float(radius * math.sin(a)), z=0.012))
+        if close_origin:
+            pts.append(Point(x=0.0, y=0.0, z=0.012))
+        return pts
+
+    def _publish_rviz_overlays(self, v_cmd: float, state_str: str):
+        """Publish color-coded driven path, LiDAR safety sectors, and status badge for RViz2."""
+        if self.nav_poses:
+            path_msg = Path()
+            path_msg.header.frame_id = 'odom'
+            path_msg.header.stamp = self.nav_poses[-1].header.stamp
+            path_msg.poses = list(self.nav_poses)
+            self.pub_path.publish(path_msg)
+
+        arr = MarkerArray()
+
+        # 1. Color-Coded Driven Path Ribbon in odom frame
+        path_m = Marker()
+        path_m.header.frame_id = 'odom'
+        path_m.ns = 'driven_path'
+        path_m.id = 0
+        path_m.type = Marker.LINE_STRIP
+        if len(self.path_points) >= 2:
+            path_m.action = Marker.ADD
+            path_m.scale.x = 0.028
+            path_m.points = list(self.path_points)
+            path_m.colors = list(self.path_colors)
+        else:
+            path_m.action = Marker.DELETE
+        arr.markers.append(path_m)
+
+        # 2. Front LiDAR Stop Cone
+        cone_rad = math.radians(float(self.get_parameter('obstacle_front_angle_deg').value))
+        stop_dist = float(self.get_parameter('obstacle_stop_distance').value)
+        min_side = float(self.get_parameter('avoid_min_side_clearance').value)
+
+        front_m = Marker()
+        front_m.header.frame_id = 'base_footprint'
+        front_m.ns = 'lidar_safety_zones'
+        front_m.id = 1
+        front_m.type = Marker.LINE_STRIP
+        front_m.action = Marker.ADD
+        front_m.scale.x = 0.016
+        front_m.points = self._sector_arc_points(stop_dist, -cone_rad, cone_rad, close_origin=True)
+        if self.state == self.STATE_YIELDING:
+            front_m.color = ColorRGBA(r=1.0, g=0.15, b=0.80, a=0.90)
+        elif self.obstacle_detected:
+            front_m.color = ColorRGBA(r=1.0, g=0.20, b=0.15, a=0.95)
+        else:
+            front_m.color = ColorRGBA(r=0.20, g=0.95, b=0.40, a=0.65)
+        arr.markers.append(front_m)
+
+        # 3. Left & Right Corridor Clearance Arcs
+        for idx, (corr_d, a0, a1, side_sign) in enumerate((
+            (self.left_corridor_clearance, math.radians(25.0), math.radians(105.0), 1.0),
+            (self.right_corridor_clearance, math.radians(-105.0), math.radians(-25.0), -1.0),
+        ), start=2):
+            r_vis = min(0.75, max(0.20, corr_d if not math.isinf(corr_d) else 0.75))
+            side_m = Marker()
+            side_m.header.frame_id = 'base_footprint'
+            side_m.ns = 'lidar_safety_zones'
+            side_m.id = idx
+            side_m.type = Marker.LINE_STRIP
+            side_m.action = Marker.ADD
+            active_side = (self.state == self.STATE_AVOIDING) and (self.avoid_dir == side_sign)
+            side_m.scale.x = 0.022 if active_side else 0.012
+            side_m.points = self._sector_arc_points(r_vis, a0, a1, close_origin=False)
+            if corr_d < min_side:
+                side_m.color = ColorRGBA(r=1.0, g=0.25, b=0.20, a=0.90)
+            elif active_side:
+                side_m.color = ColorRGBA(r=0.10, g=0.90, b=1.0, a=0.95)
+            else:
+                side_m.color = ColorRGBA(r=0.25, g=0.85, b=0.55, a=0.55)
+            arr.markers.append(side_m)
+
+        # 4. Floating Robot Status Badge above base_footprint
+        badge_m = Marker()
+        badge_m.header.frame_id = 'base_footprint'
+        badge_m.ns = 'status_badge'
+        badge_m.id = 4
+        badge_m.type = Marker.TEXT_VIEW_FACING
+        badge_m.action = Marker.ADD
+        badge_m.pose.position = Point(x=0.0, y=0.0, z=0.34)
+        badge_m.pose.orientation.w = 1.0
+        badge_m.scale.z = 0.085
+        badge_m.color = ColorRGBA(r=1.0, g=1.0, b=1.0, a=0.95)
+        badge_m.text = f'{state_str} | {v_cmd:.2f} m/s'
+        arr.markers.append(badge_m)
+
+        self.pub_markers.publish(arr)
 
 
 def main(args=None):

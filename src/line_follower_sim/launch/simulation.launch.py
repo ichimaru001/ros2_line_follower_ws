@@ -42,7 +42,9 @@ def _launch_world_and_spawn(context, *args, **kwargs):
 
     # 1. Select World File
     is_dynamic_track = False
-    if track_choice in ('track7', 'track7_dynamic_obstacles', 'dynamic', 'obstacles', '7'):
+    if track_choice in ('track8', 'track8_white_arena', 'white', 'black', '8'):
+        world_file = os.path.join(pkg_share, 'worlds', 'track8_white_arena.world')
+    elif track_choice in ('track7', 'track7_dynamic_obstacles', 'dynamic', 'obstacles', '7'):
         world_file = os.path.join(pkg_share, 'worlds', 'track7_dynamic_obstacles.world')
         is_dynamic_track = True
     elif track_choice in ('track6', 'track6_junctions', 'junctions', 'markers', '6'):
@@ -58,8 +60,12 @@ def _launch_world_and_spawn(context, *args, **kwargs):
     else:
         world_file = os.path.join(pkg_share, 'worlds', 'track1_simple.world')
 
-    # 2. Select Robot Model (Burger vs Waffle Pi)
-    if 'waffle' in model_choice:
+    # 2. Select Robot Model (Custom, Waffle Pi, or Burger)
+    if 'custom' in model_choice:
+        urdf_name = 'custom_linefollower.urdf'
+        sdf_model_dir = 'custom_linefollower'
+        entity_name = 'custom_linefollower'
+    elif 'waffle' in model_choice:
         urdf_name = 'turtlebot3_waffle_pi_tilted.urdf'
         sdf_model_dir = 'turtlebot3_waffle_pi_linefollower'
         entity_name = 'turtlebot3_waffle_pi'
@@ -162,12 +168,12 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'model',
             default_value='burger',
-            description='Robot model: "burger" (default round model) or "waffle_pi"',
+            description='Robot model: "burger", "waffle_pi", or "custom" (Fusion 360 custom_linefollower)',
         ),
         DeclareLaunchArgument(
             'track',
             default_value='track1',
-            description='Track world: "track1" .. "track7" (dynamic obstacles)',
+            description='Track world: "track1" .. "track8" (track8 = black-on-white arena)',
         ),
         DeclareLaunchArgument(
             'gui',

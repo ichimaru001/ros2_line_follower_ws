@@ -15,9 +15,14 @@ node_line_detector:
     hsv_lower: [18, 90, 90]
     hsv_upper: [38, 255, 255]
 
-    # Black Line on White Floor HSV preset (used automatically if color_preset == "black")
+    # Black Line on White Floor HSV preset + Shadow-Invariant Black-Hat Segmentation
     black_hsv_lower: [0, 0, 0]
     black_hsv_upper: [180, 255, 65]
+    black_shadow_invariant: true
+    black_max_sat: 85
+    black_abs_v_max: 150
+    black_blackhat_thresh: 22
+    black_rel_dark_ratio: 0.68
 
     # Region of Interest (vertical slice of the 640x480 tilted camera frame)
     roi_top_ratio: 0.40
@@ -28,6 +33,7 @@ node_line_detector:
     # Minimum binary pixel mass (M00 / 255) to validate line presence
     min_line_pixels: 400.0
     publish_debug_image: true
+    enable_rviz_markers: true
 
     # Features #1 & #2: Sliding-Window Contour Locking & Intersection Rejection
     # Set tracking_mode to "global_moments" to revert to legacy whole-ROI moments
@@ -72,7 +78,7 @@ node_motion_controller:
   ros__parameters:
     use_sim_time: true
 
-    # Control Law: "stanley" (metric BEV), "pure_pursuit" (metric lookahead), or "pid"
+    # Control Law: "stanley" (metric BEV), "pure_pursuit" (metric lookahead), "pid", or "ir_pid"
     controller_mode: "stanley"
 
     # PID Steering Gains (used when controller_mode == "pid" or fallback)
@@ -80,6 +86,11 @@ node_motion_controller:
     ki: 0.01
     kd: 0.22
     integral_max: 0.40
+
+    # Virtual 8-Channel IR-Sensor Bar PID Gains (used when controller_mode == "ir_pid")
+    kp_ir: 1.45
+    ki_ir: 0.02
+    kd_ir: 0.28
 
     # Stanley Controller Gains (metric y_cte_m + heading psi_rad)
     stanley_k_head: 0.85
@@ -163,6 +174,31 @@ node_motion_controller:
     avoid_pass_clear_dist: 0.48      # Inner side threshold confirming obstacle trailing edge passed (m)
     avoid_min_pass_dist: 0.26        # Minimum forward pass advance before trailing-edge check (m)
     avoid_outer_guard_dist: 0.26     # Outer wall safety threshold during CONTOUR_OUT (m)
+
+    # RViz2 3D Driven Path & LiDAR Safety-Zone Overlay
+    enable_rviz_markers: true
+    rviz_path_max_points: 1200
+
+
+node_ir_array:
+  ros__parameters:
+    use_sim_time: true
+    ir_image_topic: "/ir_bar/image_raw"
+    fallback_camera_topic: "/camera/image_raw"
+    color_preset: "yellow"
+    hsv_lower: [18, 90, 90]
+    hsv_upper: [38, 255, 255]
+    black_hsv_lower: [0, 0, 0]
+    black_hsv_upper: [180, 255, 95]
+    num_channels: 8
+    sensor_span_m: 0.160
+    ir_x_m: 0.125
+    ir_z_m: 0.018
+    ir_height_m: 0.060
+    ir_hfov_rad: 2.05
+    channel_thresh: 0.52
+    publish_debug_image: true
+    enable_rviz_markers: true
 
 
 node_benchmark_logger:

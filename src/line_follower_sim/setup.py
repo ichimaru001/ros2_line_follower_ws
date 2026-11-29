@@ -24,6 +24,10 @@ setup(
             glob(os.path.join('models', 'turtlebot3_burger_linefollower', '*'))),
         (os.path.join('share', package_name, 'models', 'turtlebot3_waffle_pi_linefollower'),
             glob(os.path.join('models', 'turtlebot3_waffle_pi_linefollower', '*'))),
+        (os.path.join('share', package_name, 'models', 'custom_linefollower'),
+            [p for p in glob(os.path.join('models', 'custom_linefollower', '*')) if os.path.isfile(p)]),
+        (os.path.join('share', package_name, 'models', 'custom_linefollower', 'meshes'),
+            glob(os.path.join('models', 'custom_linefollower', 'meshes', '*.stl'))),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -35,6 +39,7 @@ setup(
     entry_points={
         'console_scripts': [
             'node_line_detector = line_follower_sim.node_line_detector:main',
+            'node_ir_array = line_follower_sim.node_ir_array:main',
             'node_motion_controller = line_follower_sim.node_motion_controller:main',
             'node_benchmark_logger = line_follower_sim.node_benchmark_logger:main',
             'node_moving_obstacle = line_follower_sim.node_moving_obstacle:main',

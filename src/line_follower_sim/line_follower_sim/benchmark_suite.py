@@ -29,7 +29,7 @@ import time
 import yaml
 from ament_index_python.packages import get_package_share_directory
 
-DEFAULT_TRACKS = ['track1', 'track2', 'track3', 'track4', 'track5', 'track6', 'track7']
+DEFAULT_TRACKS = ['track1', 'track2', 'track3', 'track4', 'track5', 'track6', 'track7', 'track8']
 DEFAULT_CONTROLLERS = ['stanley']
 
 SUMMARY_HEADERS = [
@@ -170,15 +170,22 @@ def run_single_benchmark(
     timeout_sec: float,
     suite_dir: str,
     base_params: dict,
+    color_preset: str = 'auto',
 ):
     run_label = f'{track}_{controller}'
     params = yaml.safe_load(yaml.safe_dump(base_params))
 
     params.setdefault('node_line_detector', {}).setdefault('ros__parameters', {})
     params['node_line_detector']['ros__parameters']['publish_debug_image'] = False
+    params['node_line_detector']['ros__parameters']['enable_rviz_markers'] = False
+
+    params.setdefault('node_ir_array', {}).setdefault('ros__parameters', {})
+    params['node_ir_array']['ros__parameters']['publish_debug_image'] = False
+    params['node_ir_array']['ros__parameters']['enable_rviz_markers'] = False
 
     params.setdefault('node_motion_controller', {}).setdefault('ros__parameters', {})
     params['node_motion_controller']['ros__parameters']['controller_mode'] = controller
+    params['node_motion_controller']['ros__parameters']['enable_rviz_markers'] = False
 
     params.setdefault('node_benchmark_logger', {}).setdefault('ros__parameters', {})
     params['node_benchmark_logger']['ros__parameters']['track_name'] = track
@@ -195,6 +202,7 @@ def run_single_benchmark(
         'ros2', 'launch', 'line_follower_sim', 'full_demo.launch.py',
         f'track:={track}',
         f'model:={model}',
+        f'color_preset:={color_preset}',
         'gui:=false',
         'use_rviz:=false',
         'enable_benchmark:=true',
@@ -329,7 +337,7 @@ def _rebuild_report_from_dir(target_dir: str, target_laps: int, make_plots: bool
         track = raw[0].get('track', 'unspecified')
         base = os.path.basename(path)
         ctrl = 'stanley'
-        for c in ('pure_pursuit', 'stanley', 'pid'):
+        for c in ('pure_pursuit', 'stanley', 'ir_pid', 'pid'):
             if f'_{c}_' in base:
                 ctrl = c
                 break
@@ -339,9 +347,10 @@ def _rebuild_report_from_dir(target_dir: str, target_laps: int, make_plots: bool
 
 def main(args=None):
     parser = argparse.ArgumentParser(description='Automated Headless ROS 2 Line Follower Benchmark Suite')
-    parser.add_argument('--tracks', nargs='+', default=DEFAULT_TRACKS, help='Tracks to run (e.g. track1 track2)')
-    parser.add_argument('--controllers', nargs='+', default=DEFAULT_CONTROLLERS, help='Controllers: stanley pure_pursuit pid')
-    parser.add_argument('--model', default='burger', help='Robot model: burger or waffle_pi')
+    parser.add_argument('--tracks', nargs='+', default=DEFAULT_TRACKS, help='Tracks to run (e.g. track1 track8)')
+    parser.add_argument('--controllers', nargs='+', default=DEFAULT_CONTROLLERS, help='Controllers: stanley pure_pursuit pid ir_pid')
+    parser.add_argument('--model', default='burger', help='Robot model: burger, waffle_pi, or custom')
+    parser.add_argument('--color-preset', default='auto', help='Color preset: auto, yellow, black, or custom')
     parser.add_argument('--laps', type=int, default=1, help='Target laps per benchmark run')
     parser.add_argument('--timeout', type=float, default=190.0, help='Wall-clock timeout per run (sec)')
     parser.add_argument('--out-dir', default='', help='Output directory for suite artifacts')
@@ -377,6 +386,7 @@ def main(args=None):
                 timeout_sec=parsed.timeout,
                 suite_dir=suite_dir,
                 base_params=base_params,
+                color_preset=parsed.color_preset,
             )
             summary_rows.append(row)
 

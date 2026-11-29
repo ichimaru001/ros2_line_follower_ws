@@ -30,7 +30,8 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from geometry_msgs.msg import Point, Vector3
 from sensor_msgs.msg import Image
-from std_msgs.msg import Bool, Float32, String
+from std_msgs.msg import Bool, ColorRGBA, Float32, String
+from visualization_msgs.msg import Marker, MarkerArray
 from cv_bridge import CvBridge, CvBridgeError
 
 
@@ -45,6 +46,11 @@ class LineDetectorNode(Node):
         self.declare_parameter('hsv_upper', [38, 255, 255])
         self.declare_parameter('black_hsv_lower', [0, 0, 0])
         self.declare_parameter('black_hsv_upper', [180, 255, 65])
+        self.declare_parameter('black_shadow_invariant', True)
+        self.declare_parameter('black_max_sat', 85)
+        self.declare_parameter('black_abs_v_max', 150)
+        self.declare_parameter('black_blackhat_thresh', 22)
+        self.declare_parameter('black_rel_dark_ratio', 0.68)
 
         self.declare_parameter('roi_top_ratio', 0.40)
         self.declare_parameter('roi_bottom_ratio', 0.98)
@@ -52,6 +58,7 @@ class LineDetectorNode(Node):
         self.declare_parameter('lookahead_bottom_ratio', 0.40)
         self.declare_parameter('min_line_pixels', 400.0)
         self.declare_parameter('publish_debug_image', True)
+        self.declare_parameter('enable_rviz_markers', True)
 
         # Sliding-Window Contour Locking & Intersection Rejection
         self.declare_parameter('tracking_mode', 'sliding_window')
@@ -133,6 +140,7 @@ class LineDetectorNode(Node):
         self.pub_detected = self.create_publisher(Bool, '/line/detected', 10)
         self.pub_intersection = self.create_publisher(Bool, '/line/intersection', 10)
         self.pub_marker = self.create_publisher(String, '/line/marker', 10)
+        self.pub_bev_markers = self.create_publisher(MarkerArray, '/line/bev_markers', 10)
         self.pub_debug = self.create_publisher(Image, '/line/debug_image', 10)
 
         self.get_logger().info(
@@ -152,6 +160,44 @@ class LineDetectorNode(Node):
             low = self.get_parameter('hsv_lower').value
             high = self.get_parameter('hsv_upper').value
         return np.array(low, dtype=np.uint8), np.array(high, dtype=np.uint8), preset
+
+    def _segment_black_shadow_invariant(
+        self, blurred: np.ndarray, hsv: np.ndarray, lower_hsv: np.ndarray, upper_hsv: np.ndarray
+    ):
+        """
+        Segment black tape on bright white floors robustly across cast shadows and overhead glare.
+        Combines morphological Black-Hat ridge contrast (immune to step shadow edges) with
+        local-luminance ratio and low-saturation filtering.
+        """
+        base_mask = cv2.inRange(hsv, lower_hsv, upper_hsv)
+        if not bool(self.get_parameter('black_shadow_invariant').value):
+            return base_mask, False
+
+        h, w = blurred.shape[:2]
+        max_sat = int(self.get_parameter('black_max_sat').value)
+        abs_v_max = int(self.get_parameter('black_abs_v_max').value)
+        bh_thresh = int(self.get_parameter('black_blackhat_thresh').value)
+        rel_ratio = float(self.get_parameter('black_rel_dark_ratio').value)
+
+        gray = cv2.cvtColor(blurred, cv2.COLOR_BGR2GRAY)
+        sw, sh = max(24, w // 8), max(18, h // 8)
+        gray_small = cv2.resize(gray, (sw, sh), interpolation=cv2.INTER_AREA)
+
+        bh_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (27, 17))
+        bh_small = cv2.morphologyEx(gray_small, cv2.MORPH_BLACKHAT, bh_kernel)
+        bh_full = cv2.resize(bh_small, (w, h), interpolation=cv2.INTER_LINEAR)
+
+        bg_small = cv2.GaussianBlur(gray_small, (25, 25), 0)
+        bg_full = cv2.resize(bg_small, (w, h), interpolation=cv2.INTER_LINEAR)
+
+        sat_ok = hsv[:, :, 1] <= max_sat
+        v_ok = hsv[:, :, 2] <= abs_v_max
+        rel_dark = gray.astype(np.float32) <= (rel_ratio * np.maximum(bg_full.astype(np.float32), 1.0))
+        adaptive_hit = (bh_full >= bh_thresh) & rel_dark & sat_ok & v_ok
+        pitch_black = (hsv[:, :, 2] <= 35) & sat_ok
+
+        mask = np.where(adaptive_hit | pitch_black, 255, 0).astype(np.uint8)
+        return mask, True
 
     def _project_ground_to_pixel(self, X_m: float, Y_m: float, img_w: int, img_h: int):
         """Project robot-frame ground point (X forward, Y left, Z=0) to image pixel (u, v)."""
@@ -686,7 +732,12 @@ class LineDetectorNode(Node):
         hsv = cv2.cvtColor(blurred, cv2.COLOR_BGR2HSV)
         lower_hsv, upper_hsv, preset_name = self.get_active_hsv_bounds()
 
-        mask = cv2.inRange(hsv, lower_hsv, upper_hsv)
+        if preset_name == 'black':
+            mask, si_used = self._segment_black_shadow_invariant(blurred, hsv, lower_hsv, upper_hsv)
+            if si_used:
+                preset_name = 'black+si'
+        else:
+            mask = cv2.inRange(hsv, lower_hsv, upper_hsv)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, self.morph_kernel)
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, self.morph_kernel)
 
@@ -770,6 +821,9 @@ class LineDetectorNode(Node):
             self.pub_lookahead.publish(look_msg)
             self.pub_curvature.publish(curv_msg)
 
+        if bool(self.get_parameter('enable_rviz_markers').value):
+            self._publish_bev_markers(bev_data)
+
         if self.get_parameter('publish_debug_image').value:
             debug_frame = self.render_hud(
                 frame=frame,
@@ -795,6 +849,89 @@ class LineDetectorNode(Node):
                 self.pub_debug.publish(debug_msg)
             except CvBridgeError as exc:
                 self.get_logger().warn(f'Debug image publish error: {exc}')
+
+    def _publish_bev_markers(self, bev_data):
+        """Publish 3D ground-plane BEV curve, lookahead target, and slice markers for RViz2."""
+        arr = MarkerArray()
+
+        arc_m = Marker()
+        arc_m.header.frame_id = 'base_footprint'
+        arc_m.ns = 'bev_trajectory'
+        arc_m.id = 0
+        arc_m.type = Marker.LINE_STRIP
+
+        look_m = Marker()
+        look_m.header.frame_id = 'base_footprint'
+        look_m.ns = 'bev_lookahead'
+        look_m.id = 1
+        look_m.type = Marker.SPHERE
+
+        slices_m = Marker()
+        slices_m.header.frame_id = 'base_footprint'
+        slices_m.ns = 'bev_slices'
+        slices_m.id = 2
+        slices_m.type = Marker.SPHERE_LIST
+
+        if bev_data is None or not bev_data.get('detected'):
+            arc_m.action = Marker.DELETE
+            look_m.action = Marker.DELETE
+            slices_m.action = Marker.DELETE
+            arr.markers.extend([arc_m, look_m, slices_m])
+            self.pub_bev_markers.publish(arr)
+            return
+
+        # 1. Trajectory Arc (fitted quadratic polynomial or accepted slice polyline)
+        poly = bev_data.get('poly_coeffs')
+        acc = bev_data.get('bev_accepted', [])
+        if poly is not None:
+            a_q, b_q, c_q = poly
+            x_min = float(self.get_parameter('bev_x_min_m').value)
+            x_max = float(self.get_parameter('bev_x_max_m').value)
+            arc_m.action = Marker.ADD
+            arc_m.scale.x = 0.022
+            arc_m.color = ColorRGBA(r=1.0, g=0.25, b=0.95, a=0.95)
+            for sx in np.linspace(x_min, x_max, 18):
+                sy = a_q * sx * sx + b_q * sx + c_q
+                arc_m.points.append(Point(x=float(sx), y=float(sy), z=0.015))
+        elif len(acc) >= 2:
+            arc_m.action = Marker.ADD
+            arc_m.scale.x = 0.020
+            arc_m.color = ColorRGBA(r=0.15, g=0.85, b=1.0, a=0.90)
+            for p in acc:
+                arc_m.points.append(Point(x=float(p[2]), y=float(p[3]), z=0.015))
+        else:
+            arc_m.action = Marker.DELETE
+
+        # 2. Pure Pursuit / Lookahead Target Sphere
+        if bev_data.get('look_valid'):
+            look_m.action = Marker.ADD
+            look_m.pose.position = Point(
+                x=float(bev_data['look_x_m']),
+                y=float(bev_data['look_y_m']),
+                z=0.030,
+            )
+            look_m.pose.orientation.w = 1.0
+            look_m.scale.x = 0.055
+            look_m.scale.y = 0.055
+            look_m.scale.z = 0.055
+            look_m.color = ColorRGBA(r=1.0, g=0.35, b=0.05, a=0.95)
+        else:
+            look_m.action = Marker.DELETE
+
+        # 3. Accepted Sliding-Window Ground Points
+        if acc:
+            slices_m.action = Marker.ADD
+            slices_m.scale.x = 0.024
+            slices_m.scale.y = 0.024
+            slices_m.scale.z = 0.024
+            slices_m.color = ColorRGBA(r=0.20, g=1.0, b=0.35, a=0.90)
+            for p in acc:
+                slices_m.points.append(Point(x=float(p[2]), y=float(p[3]), z=0.018))
+        else:
+            slices_m.action = Marker.DELETE
+
+        arr.markers.extend([arc_m, look_m, slices_m])
+        self.pub_bev_markers.publish(arr)
 
     def render_hud(
         self, frame, mask, roi_top, roi_bot, look_top, look_bot,
@@ -909,7 +1046,7 @@ class LineDetectorNode(Node):
         if bev_data is not None:
             sub_txt = (
                 f'CTE: {bev_data["y_cte_m"]:+.3f}m | Psi: {math.degrees(bev_data["psi_rad"]):+.1f}deg | '
-                f'K: {bev_data["kappa_m"]:+.2f}/m | {hud_mode}'
+                f'K: {bev_data["kappa_m"]:+.2f}/m | {hud_mode} ({preset_name.upper()})'
             )
         else:
             sub_txt = f'Err: {error:+.3f} | Area: {int(pixel_area)} px | {hud_mode} ({preset_name.upper()})'

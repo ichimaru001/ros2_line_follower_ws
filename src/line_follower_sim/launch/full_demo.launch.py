@@ -31,6 +31,7 @@ def generate_launch_description():
     gui = LaunchConfiguration('gui')
     params_file = LaunchConfiguration('params_file')
     enable_benchmark = LaunchConfiguration('enable_benchmark')
+    color_preset = LaunchConfiguration('color_preset')
 
     sim_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -46,8 +47,10 @@ def generate_launch_description():
         launch_arguments={
             'use_rviz': use_rviz,
             'track': track,
+            'model': model,
             'params_file': params_file,
             'enable_benchmark': enable_benchmark,
+            'color_preset': color_preset,
         }.items(),
     )
 
@@ -55,12 +58,17 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'model',
             default_value='burger',
-            description='Robot model: "burger" or "waffle_pi"',
+            description='Robot model: "burger", "waffle_pi", or "custom" (Fusion 360 custom_linefollower)',
         ),
         DeclareLaunchArgument(
             'track',
             default_value='track1',
-            description='Track world to load: "track1" .. "track7"',
+            description='Track world to load: "track1" .. "track8"',
+        ),
+        DeclareLaunchArgument(
+            'color_preset',
+            default_value='auto',
+            description='Line color preset: "auto", "yellow", "black", or "custom"',
         ),
         DeclareLaunchArgument(
             'use_rviz',

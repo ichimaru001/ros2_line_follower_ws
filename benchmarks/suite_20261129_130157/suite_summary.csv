@@ -1,0 +1,5 @@
+track,controller,status,laps,duration_sec,distance_m,avg_speed_mps,rmse_error,mae_error,max_error,detected_pct,intersection_locks,coasts,searches,avoidances,station_stops,yields,csv_file
+track8,stanley,PASS,1,55.67,8.79,0.158,0.0509,0.0414,0.1252,100.0,0,0,0,0,0,0,benchmark_track8_stanley_20261129_130158.csv
+track8,pure_pursuit,PASS,1,65.87,9.19,0.139,0.0684,0.0503,0.2333,100.0,0,0,0,0,0,0,benchmark_track8_pure_pursuit_20261129_130257.csv
+track8,pid,PASS,1,49.87,9.54,0.191,0.1714,0.1451,0.6349,94.2,0,3,1,0,0,0,benchmark_track8_pid_20261129_130407.csv
+track8,ir_pid,PASS,1,47.73,9.31,0.195,0.1102,0.0920,0.1664,100.0,0,0,0,0,0,0,benchmark_track8_ir_pid_20261129_130501.csv
