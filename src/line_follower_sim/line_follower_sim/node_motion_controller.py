@@ -19,6 +19,7 @@ Features:
   5. Odometry Lap Timer & Live Telemetry Publisher (/line_follower/status).
 """
 
+from collections import deque
 import math
 import time
 
@@ -42,16 +43,17 @@ class MotionControllerNode(Node):
     STATE_INTERSECTION_LOCK = 'INTERSECTION_LOCK'
     STATE_STATION_STOP = 'STATION_STOP'
     STATE_COASTING = 'COASTING'
+    STATE_YIELDING = 'YIELDING'
     STATE_AVOIDING = 'AVOIDING'
     STATE_SEARCHING = 'SEARCHING'
     STATE_HALTED_OBSTACLE = 'HALTED_OBSTACLE'
     STATE_STOPPED = 'STOPPED'
 
-    # Sub-phases for LiDAR Obstacle Bypass (STATE_AVOIDING)
+    # Sub-phases for Adaptive Contour-Following LiDAR Bypass (STATE_AVOIDING)
     AVOID_TURN_OUT = 'TURN_OUT'
-    AVOID_DRIVE_OUT = 'DRIVE_OUT'
+    AVOID_CONTOUR_OUT = 'CONTOUR_OUT'
     AVOID_ALIGN_PASS = 'ALIGN_PASS'
-    AVOID_PASS_STRAIGHT = 'PASS_STRAIGHT'
+    AVOID_CONTOUR_PASS = 'CONTOUR_PASS'
     AVOID_ALIGN_REJOIN = 'ALIGN_REJOIN'
     AVOID_REJOIN_LINE = 'REJOIN_LINE'
 
@@ -80,10 +82,16 @@ class MotionControllerNode(Node):
         self.declare_parameter('pp_curvature_slowdown', 0.45)
 
         # Velocity & Adaptive Speed Parameters
-        self.declare_parameter('v_max', 0.20)
+        self.declare_parameter('v_max', 0.24)
         self.declare_parameter('v_min', 0.05)
         self.declare_parameter('w_max', 1.80)
         self.declare_parameter('curve_slowdown_gain', 0.85)
+
+        # BEV Polynomial Curvature Preview & Feedforward Cornering
+        self.declare_parameter('enable_curvature_preview', True)
+        self.declare_parameter('curv_ff_gain', 0.25)
+        self.declare_parameter('curv_ff_deadband', 1.15)
+        self.declare_parameter('curv_speed_gain', 0.28)
 
         # Slew-Rate Limiters
         self.declare_parameter('accel_linear_max', 0.45)
@@ -112,18 +120,24 @@ class MotionControllerNode(Node):
         self.declare_parameter('search_angular_speed', 0.60)
         self.declare_parameter('search_timeout_sec', 3.0)
 
-        # LiDAR Obstacle Halt & Bypass Parameters
+        # LiDAR Obstacle Halt, Dynamic Yielding & Adaptive Contour Bypass Parameters
         self.declare_parameter('enable_obstacle_stop', True)
         self.declare_parameter('enable_obstacle_avoidance', True)
+        self.declare_parameter('enable_dynamic_yield', True)
         self.declare_parameter('obstacle_front_angle_deg', 20.0)
         self.declare_parameter('obstacle_min_range', 0.08)
         self.declare_parameter('obstacle_stop_distance', 0.40)
         self.declare_parameter('obstacle_resume_distance', 0.48)
 
-        self.declare_parameter('avoid_turn_angle_rad', 0.78)   # ~45 deg turn out
+        self.declare_parameter('dynamic_obs_speed_thresh', 0.07)
+        self.declare_parameter('dynamic_obs_window_sec', 0.45)
+        self.declare_parameter('yield_static_confirm_sec', 1.50)
+        self.declare_parameter('yield_max_wait_sec', 4.50)
+
+        self.declare_parameter('avoid_turn_angle_rad', 0.78)   # ~45 deg nominal turn out
         self.declare_parameter('avoid_rejoin_angle_rad', 0.85) # ~49 deg rejoin angle
-        self.declare_parameter('avoid_lateral_dist', 0.34)     # m outward clearance
-        self.declare_parameter('avoid_pass_dist', 0.45)        # m parallel pass
+        self.declare_parameter('avoid_lateral_dist', 0.34)     # m nominal outward clearance
+        self.declare_parameter('avoid_pass_dist', 0.45)        # m fallback parallel pass
         self.declare_parameter('avoid_max_rejoin_dist', 1.40)  # m max search drive
         self.declare_parameter('avoid_speed', 0.16)
         self.declare_parameter('avoid_turn_speed', 1.15)
@@ -131,6 +145,12 @@ class MotionControllerNode(Node):
         self.declare_parameter('avoid_emergency_dist', 0.22)
         self.declare_parameter('avoid_timeout_sec', 30.0)
         self.declare_parameter('avoid_cooldown_sec', 1.50)
+        self.declare_parameter('avoid_min_side_clearance', 0.36)
+        self.declare_parameter('avoid_wall_target_dist', 0.32)
+        self.declare_parameter('avoid_contour_gain', 1.10)
+        self.declare_parameter('avoid_pass_clear_dist', 0.48)
+        self.declare_parameter('avoid_min_pass_dist', 0.26)
+        self.declare_parameter('avoid_outer_guard_dist', 0.26)
 
         # Internal State Variables
         self.state = self.STATE_STOPPED
@@ -152,6 +172,8 @@ class MotionControllerNode(Node):
         self.lookahead_x_m = 0.35
         self.lookahead_y_m = 0.0
         self.lookahead_valid = False
+        self.curvature_rad_m = 0.0
+        self.curvature_received = False
 
         self.last_vision_msg_time = None
         self.line_lost_start_time = None
@@ -175,11 +197,23 @@ class MotionControllerNode(Node):
         self.coast_attempted_for_loss = False
         self.coast_w = 0.0
 
-        # Obstacle & Avoidance State
+        # Obstacle, Dynamic Motion & Adaptive Avoidance State
         self.obstacle_detected = False
         self.min_front_obstacle_dist = float('inf')
         self.min_left_sector_dist = float('inf')
         self.min_right_sector_dist = float('inf')
+        self.min_front_left_dist = float('inf')
+        self.min_front_right_dist = float('inf')
+        self.min_side_left_dist = float('inf')
+        self.min_side_right_dist = float('inf')
+        self.left_corridor_clearance = float('inf')
+        self.right_corridor_clearance = float('inf')
+
+        self.obs_track_history = deque(maxlen=40)
+        self.obs_world_speed_filt = 0.0
+        self.obs_is_dynamic = False
+        self.yield_start_time = 0.0
+        self.yield_last_motion_time = 0.0
 
         self.avoid_phase = None
         self.avoid_dir = 1.0  # +1.0 = bypass LEFT, -1.0 = bypass RIGHT
@@ -218,6 +252,7 @@ class MotionControllerNode(Node):
         self.create_subscription(Float32, '/line/error', self.error_callback, 10)
         self.create_subscription(Vector3, '/line/pose_error', self.pose_error_callback, 10)
         self.create_subscription(Point, '/line/lookahead_point', self.lookahead_callback, 10)
+        self.create_subscription(Float32, '/line/curvature', self.curvature_callback, 10)
         self.create_subscription(Bool, '/line/detected', self.detected_callback, 10)
         self.create_subscription(Bool, '/line/intersection', self.intersection_callback, 10)
         self.create_subscription(String, '/line/marker', self.marker_callback, 10)
@@ -249,6 +284,10 @@ class MotionControllerNode(Node):
         self.lookahead_x_m = float(msg.x)
         self.lookahead_y_m = float(msg.y)
         self.lookahead_valid = bool(msg.z > 0.5)
+
+    def curvature_callback(self, msg: Float32):
+        self.curvature_rad_m = float(msg.data)
+        self.curvature_received = True
 
     def detected_callback(self, msg: Bool):
         now = time.monotonic()
@@ -287,6 +326,15 @@ class MotionControllerNode(Node):
             self.min_front_obstacle_dist = float('inf')
             self.min_left_sector_dist = float('inf')
             self.min_right_sector_dist = float('inf')
+            self.min_front_left_dist = float('inf')
+            self.min_front_right_dist = float('inf')
+            self.min_side_left_dist = float('inf')
+            self.min_side_right_dist = float('inf')
+            self.left_corridor_clearance = float('inf')
+            self.right_corridor_clearance = float('inf')
+            self.obs_track_history.clear()
+            self.obs_world_speed_filt = 0.0
+            self.obs_is_dynamic = False
             return
 
         cone_rad = math.radians(float(self.get_parameter('obstacle_front_angle_deg').value))
@@ -297,33 +345,69 @@ class MotionControllerNode(Node):
         closest_front = float('inf')
         closest_left = float('inf')
         closest_right = float('inf')
+        closest_front_left = float('inf')
+        closest_front_right = float('inf')
+        closest_side_left = float('inf')
+        closest_side_right = float('inf')
+        lane_left = float('inf')
+        lane_right = float('inf')
 
-        side_min_rad = math.radians(25.0)
-        side_max_rad = math.radians(105.0)
+        front_points = []
+        front_edge_rad = cone_rad
+        diag_max_rad = math.radians(65.0)
+        side_min_rad = math.radians(60.0)
+        side_max_rad = math.radians(115.0)
+        lane_min_rad = math.radians(35.0)
+        lane_max_rad = math.radians(100.0)
+        legacy_side_min = math.radians(25.0)
+        legacy_side_max = math.radians(105.0)
 
         angle = msg.angle_min
         for r in msg.ranges:
             if not math.isinf(r) and not math.isnan(r) and r >= r_min:
                 norm_angle = _normalize_angle(angle)
                 if abs(norm_angle) <= cone_rad:
+                    front_points.append((r, norm_angle))
                     if r < closest_front:
                         closest_front = r
-                elif side_min_rad <= norm_angle <= side_max_rad:
-                    if r < closest_left:
-                        closest_left = r
-                elif -side_max_rad <= norm_angle <= -side_min_rad:
-                    if r < closest_right:
-                        closest_right = r
+                if legacy_side_min <= norm_angle <= legacy_side_max and r < closest_left:
+                    closest_left = r
+                elif -legacy_side_max <= norm_angle <= -legacy_side_min and r < closest_right:
+                    closest_right = r
+
+                if front_edge_rad < norm_angle <= diag_max_rad and r < closest_front_left:
+                    closest_front_left = r
+                elif -diag_max_rad <= norm_angle < -front_edge_rad and r < closest_front_right:
+                    closest_front_right = r
+
+                if side_min_rad <= norm_angle <= side_max_rad and r < closest_side_left:
+                    closest_side_left = r
+                elif -side_max_rad <= norm_angle <= -side_min_rad and r < closest_side_right:
+                    closest_side_right = r
+
+                if lane_min_rad <= norm_angle <= lane_max_rad and r < lane_left:
+                    lane_left = r
+                elif -lane_max_rad <= norm_angle <= -lane_min_rad and r < lane_right:
+                    lane_right = r
             angle += msg.angle_increment
 
         self.min_front_obstacle_dist = closest_front
         self.min_left_sector_dist = closest_left
         self.min_right_sector_dist = closest_right
+        self.min_front_left_dist = closest_front_left
+        self.min_front_right_dist = closest_front_right
+        self.min_side_left_dist = closest_side_left
+        self.min_side_right_dist = closest_side_right
+        self.left_corridor_clearance = min(lane_left, closest_side_left)
+        self.right_corridor_clearance = min(lane_right, closest_side_right)
+
+        now = time.monotonic()
+        self._update_dynamic_obstacle_estimate(now, closest_front, front_points, stop_dist)
 
         if self.obstacle_detected:
             if closest_front > resume_dist:
                 self.obstacle_detected = False
-                if self.state == self.STATE_HALTED_OBSTACLE:
+                if self.state in (self.STATE_HALTED_OBSTACLE, self.STATE_YIELDING):
                     self.get_logger().info(
                         f'Obstacle cleared ({closest_front:.2f} m > {resume_dist:.2f} m). Resuming track.'
                     )
@@ -331,10 +415,52 @@ class MotionControllerNode(Node):
             if closest_front <= stop_dist:
                 self.obstacle_detected = True
                 if self.state != self.STATE_AVOIDING:
+                    dyn_tag = ' [MOVING]' if self.obs_is_dynamic else ''
                     self.get_logger().warn(
-                        f'OBSTACLE DETECTED at {closest_front:.2f} m! '
-                        f'(L={closest_left:.2f}m, R={closest_right:.2f}m)'
+                        f'OBSTACLE DETECTED{dyn_tag} at {closest_front:.2f} m! '
+                        f'(v_obs={self.obs_world_speed_filt:.2f}m/s, '
+                        f'L={self.left_corridor_clearance:.2f}m, R={self.right_corridor_clearance:.2f}m)'
                     )
+
+    def _update_dynamic_obstacle_estimate(self, now: float, closest_front: float, front_points, stop_dist: float):
+        """Estimate obstacle world-frame speed to distinguish moving patrol traffic from static barriers."""
+        dyn_thresh = float(self.get_parameter('dynamic_obs_speed_thresh').value)
+        win_sec = float(self.get_parameter('dynamic_obs_window_sec').value)
+
+        if not self.odom_ready or not front_points or closest_front > min(2.0, stop_dist + 0.55):
+            if closest_front > stop_dist + 0.65:
+                self.obs_track_history.clear()
+                self.obs_world_speed_filt = 0.0
+                self.obs_is_dynamic = False
+            return
+
+        cluster = [p for p in front_points if p[0] <= closest_front + 0.08]
+        if not cluster:
+            return
+        x_loc = sum(r * math.cos(th) for r, th in cluster) / len(cluster)
+        y_loc = sum(r * math.sin(th) for r, th in cluster) / len(cluster)
+        cos_y = math.cos(self.current_yaw)
+        sin_y = math.sin(self.current_yaw)
+        wx = self.current_xy[0] + x_loc * cos_y - y_loc * sin_y
+        wy = self.current_xy[1] + x_loc * sin_y + y_loc * cos_y
+
+        self.obs_track_history.append((now, wx, wy, closest_front))
+        while len(self.obs_track_history) > 2 and (now - self.obs_track_history[0][0]) > (win_sec + 0.35):
+            self.obs_track_history.popleft()
+
+        ref = None
+        for sample in self.obs_track_history:
+            if (now - sample[0]) >= max(0.22, 0.55 * win_sec):
+                ref = sample
+                break
+        if ref is None:
+            return
+
+        dt_obs = max(1e-3, now - ref[0])
+        world_disp = math.hypot(wx - ref[1], wy - ref[2])
+        inst_speed = world_disp / dt_obs
+        self.obs_world_speed_filt = 0.60 * self.obs_world_speed_filt + 0.40 * inst_speed
+        self.obs_is_dynamic = bool(self.obs_world_speed_filt >= dyn_thresh)
 
     def odom_callback(self, msg: Odometry):
         x = msg.pose.pose.position.x
@@ -395,9 +521,33 @@ class MotionControllerNode(Node):
         self.last_w = 0.0
         self.pub_cmd.publish(Twist())
 
-    def _start_obstacle_avoidance(self, now: float):
-        """Initialize closed-loop LiDAR + odometry bypass around front obstacle."""
-        self.avoid_dir = 1.0 if self.min_left_sector_dist >= self.min_right_sector_dist else -1.0
+    def _choose_bypass_side(self):
+        """
+        Evaluate left and right LiDAR corridor clearances.
+        Returns +1.0 (LEFT), -1.0 (RIGHT), or None if both corridors are narrower than min clearance.
+        """
+        min_clear = float(self.get_parameter('avoid_min_side_clearance').value)
+        l_corr = self.left_corridor_clearance
+        r_corr = self.right_corridor_clearance
+
+        if max(l_corr, r_corr) < min_clear:
+            return None
+
+        l_score = 0.60 * min(l_corr, 3.0) + 0.40 * min(self.min_front_left_dist, 3.0)
+        r_score = 0.60 * min(r_corr, 3.0) + 0.40 * min(self.min_front_right_dist, 3.0)
+        if l_corr < min_clear:
+            return -1.0
+        if r_corr < min_clear:
+            return 1.0
+        return 1.0 if l_score >= r_score else -1.0
+
+    def _start_obstacle_avoidance(self, now: float) -> bool:
+        """Initialize adaptive LiDAR contour-following bypass on whichever side has greater clearance."""
+        chosen_dir = self._choose_bypass_side()
+        if chosen_dir is None:
+            return False
+
+        self.avoid_dir = chosen_dir
         side_label = 'LEFT' if self.avoid_dir > 0 else 'RIGHT'
         self.avoid_entry_yaw = self.current_yaw
         self.avoid_phase_origin = self.current_xy
@@ -405,14 +555,15 @@ class MotionControllerNode(Node):
         self.avoid_phase = self.AVOID_TURN_OUT
         self.set_state(self.STATE_AVOIDING)
         self.get_logger().info(
-            f'Starting LiDAR obstacle bypass to {side_label} '
-            f'(L={self.min_left_sector_dist:.2f}m, R={self.min_right_sector_dist:.2f}m).'
+            f'Starting Adaptive LiDAR bypass to {side_label} '
+            f'(L_corr={self.left_corridor_clearance:.2f}m, R_corr={self.right_corridor_clearance:.2f}m).'
         )
+        return True
 
     def _step_obstacle_avoidance(self, now: float, dt: float):
         """
-        Execute 4-step geometric bypass:
-          TURN_OUT -> DRIVE_OUT -> ALIGN_PASS -> PASS_STRAIGHT -> ALIGN_REJOIN -> REJOIN_LINE
+        Execute adaptive contour-following bypass:
+          TURN_OUT -> CONTOUR_OUT -> ALIGN_PASS -> CONTOUR_PASS -> ALIGN_REJOIN -> REJOIN_LINE
         Returns (v_cmd, w_cmd) or None if avoidance finished/aborted.
         """
         timeout = float(self.get_parameter('avoid_timeout_sec').value)
@@ -428,6 +579,11 @@ class MotionControllerNode(Node):
         avoid_v = float(self.get_parameter('avoid_speed').value)
         avoid_w = float(self.get_parameter('avoid_turn_speed').value)
         rejoin_curve_w = float(self.get_parameter('avoid_rejoin_curve_w').value)
+        wall_target = float(self.get_parameter('avoid_wall_target_dist').value)
+        contour_gain = float(self.get_parameter('avoid_contour_gain').value)
+        pass_clear = float(self.get_parameter('avoid_pass_clear_dist').value)
+        min_pass = float(self.get_parameter('avoid_min_pass_dist').value)
+        outer_guard = float(self.get_parameter('avoid_outer_guard_dist').value)
 
         if (now - self.avoid_start_time) > timeout:
             self.get_logger().warn('Obstacle avoidance timeout reached; switching to SEARCHING.')
@@ -440,7 +596,7 @@ class MotionControllerNode(Node):
 
         # Emergency collision guard during straight/arc phases
         if (
-            self.avoid_phase in (self.AVOID_DRIVE_OUT, self.AVOID_PASS_STRAIGHT, self.AVOID_REJOIN_LINE)
+            self.avoid_phase in (self.AVOID_CONTOUR_OUT, self.AVOID_CONTOUR_PASS, self.AVOID_REJOIN_LINE)
             and self.min_front_obstacle_dist < emerg_dist
         ):
             self.publish_immediate_stop()
@@ -450,58 +606,87 @@ class MotionControllerNode(Node):
             self.current_xy[0] - self.avoid_phase_origin[0],
             self.current_xy[1] - self.avoid_phase_origin[1],
         )
-        inner_side_dist = self.min_right_sector_dist if self.avoid_dir > 0 else self.min_left_sector_dist
+        inner_side_dist = self.min_side_right_dist if self.avoid_dir > 0 else self.min_side_left_dist
+        inner_shoulder_dist = self.min_front_right_dist if self.avoid_dir > 0 else self.min_front_left_dist
+        outer_front_dist = self.min_front_left_dist if self.avoid_dir > 0 else self.min_front_right_dist
+        outer_side_dist = self.min_side_left_dist if self.avoid_dir > 0 else self.min_side_right_dist
 
         if self.avoid_phase == self.AVOID_TURN_OUT:
             turned_rad = _normalize_angle(self.current_yaw - self.avoid_entry_yaw) * self.avoid_dir
             front_clear = self.min_front_obstacle_dist > resume_dist
-            if (turned_rad >= (turn_angle - 0.12) and front_clear) or turned_rad >= 1.90:
-                self.avoid_phase = self.AVOID_DRIVE_OUT
+            shoulder_clear = inner_shoulder_dist > (wall_target + 0.02)
+            if (turned_rad >= (turn_angle - 0.14) and front_clear and shoulder_clear) or turned_rad >= 1.55:
+                self.avoid_phase = self.AVOID_CONTOUR_OUT
                 self.avoid_phase_origin = self.current_xy
                 return self.apply_slew_rate(avoid_v, 0.0, dt)
-            if turned_rad < (turn_angle - 0.12):
+            if turned_rad < (turn_angle - 0.14):
                 target_yaw = _normalize_angle(self.avoid_entry_yaw + self.avoid_dir * turn_angle)
                 yaw_err = _normalize_angle(target_yaw - self.current_yaw)
                 w_cmd = max(-avoid_w, min(avoid_w, 3.0 * yaw_err))
             else:
-                # Reached nominal turn angle, but obstacle corner still in front cone: keep rotating clear!
+                # Wide obstacle corner still visible: keep rotating until front + inner shoulder clear
                 w_cmd = self.avoid_dir * (0.75 * avoid_w)
             return self.apply_slew_rate(0.0, w_cmd, dt)
 
-        if self.avoid_phase == self.AVOID_DRIVE_OUT:
-            if phase_dist >= lat_dist:
+        if self.avoid_phase == self.AVOID_CONTOUR_OUT:
+            outer_blocked = phase_dist >= 0.16 and min(outer_front_dist, outer_side_dist) < outer_guard
+            width_cleared = phase_dist >= lat_dist and inner_shoulder_dist > wall_target
+            max_out_reached = phase_dist >= max(0.55, 1.65 * lat_dist)
+            if outer_blocked or width_cleared or max_out_reached:
                 self.avoid_phase = self.AVOID_ALIGN_PASS
                 return self.apply_slew_rate(0.0, 0.0, dt)
-            return self.apply_slew_rate(avoid_v, 0.0, dt)
+            w_out = 0.0
+            if inner_shoulder_dist < wall_target * 0.85:
+                w_out = self.avoid_dir * 0.35
+            return self.apply_slew_rate(avoid_v, w_out, dt)
 
         if self.avoid_phase == self.AVOID_ALIGN_PASS:
             yaw_err = _normalize_angle(self.avoid_entry_yaw - self.current_yaw)
             if abs(yaw_err) <= 0.12:
-                self.avoid_phase = self.AVOID_PASS_STRAIGHT
+                self.avoid_phase = self.AVOID_CONTOUR_PASS
                 self.avoid_phase_origin = self.current_xy
                 return self.apply_slew_rate(avoid_v, 0.0, dt)
             w_cmd = max(-avoid_w, min(avoid_w, 3.0 * yaw_err))
             return self.apply_slew_rate(0.0, w_cmd, dt)
 
-        if self.avoid_phase == self.AVOID_PASS_STRAIGHT:
-            # Early rejoin if curved track bends back under the robot cleanly past the box
+        if self.avoid_phase == self.AVOID_CONTOUR_PASS:
+            # Closed-loop side LiDAR contour-following along obstacle length
+            yaw_err = _normalize_angle(self.avoid_entry_yaw - self.current_yaw)
+            w_contour = 1.60 * yaw_err
+            if inner_side_dist < pass_clear:
+                wall_err = wall_target - inner_side_dist  # >0 too close -> steer outward (avoid_dir)
+                w_wall = self.avoid_dir * max(-0.45, min(0.75, contour_gain * wall_err))
+                if outer_side_dist < outer_guard and w_wall * self.avoid_dir > 0.0:
+                    w_wall = 0.0
+                w_contour = max(-avoid_w, min(avoid_w, w_contour + w_wall))
+
+            # Early rejoin if curved track bends back under the robot cleanly past the obstacle
             if (
-                phase_dist >= 0.25
-                and inner_side_dist > 0.28
+                phase_dist >= min_pass
+                and inner_side_dist > pass_clear
+                and inner_shoulder_dist > wall_target
                 and self.min_front_obstacle_dist > resume_dist
                 and self.line_detected
                 and abs(self.current_error) < 0.75
             ):
                 self.get_logger().info('Obstacle bypassed (early curve rejoin); resuming TRACKING!')
                 self.avoid_cooldown_until = now + cooldown
+                self.intersection_cooldown_until = now + 1.80
                 self.coast_attempted_for_loss = False
                 self.search_start_time = None
                 self.set_state(self.STATE_TRACKING)
                 return None
-            if phase_dist >= pass_dist and inner_side_dist > 0.28:
+
+            trailing_cleared = (
+                phase_dist >= min_pass
+                and inner_side_dist > pass_clear
+                and inner_shoulder_dist > wall_target
+            )
+            max_pass_cap = phase_dist >= max(1.60, 3.0 * pass_dist)
+            if trailing_cleared or max_pass_cap:
                 self.avoid_phase = self.AVOID_ALIGN_REJOIN
                 return self.apply_slew_rate(0.0, 0.0, dt)
-            return self.apply_slew_rate(avoid_v, 0.0, dt)
+            return self.apply_slew_rate(avoid_v, w_contour, dt)
 
         if self.avoid_phase == self.AVOID_ALIGN_REJOIN:
             target_yaw = _normalize_angle(self.avoid_entry_yaw - self.avoid_dir * rejoin_angle)
@@ -517,6 +702,7 @@ class MotionControllerNode(Node):
             if self.line_detected and phase_dist >= 0.08:
                 self.get_logger().info('Obstacle bypassed; line re-acquired!')
                 self.avoid_cooldown_until = now + cooldown
+                self.intersection_cooldown_until = now + 1.80
                 self.coast_attempted_for_loss = False
                 self.search_start_time = None
                 self.set_state(self.STATE_TRACKING)
@@ -635,31 +821,47 @@ class MotionControllerNode(Node):
             k_cte = float(self.get_parameter('stanley_k_cte').value)
             v_soft = float(self.get_parameter('stanley_v_soft').value)
             k_d_cte = float(self.get_parameter('stanley_k_d_cte').value)
+            use_curv = bool(self.get_parameter('enable_curvature_preview').value) and self.curvature_received
+            curv_ff = float(self.get_parameter('curv_ff_gain').value)
+            curv_deadband = float(self.get_parameter('curv_ff_deadband').value)
+            curv_spd = float(self.get_parameter('curv_speed_gain').value)
 
             raw_d_cte = (self.y_cte_m - self.last_y_cte_m) / dt
             self.d_cte_filtered = 0.7 * self.d_cte_filtered + 0.3 * raw_d_cte
             self.last_y_cte_m = self.y_cte_m
             self.last_error = self.current_error
 
-            cross_term = math.atan2(k_cte * self.y_cte_m, max(0.05, abs(self.last_v)) + v_soft)
-            w_raw = k_head * self.psi_rad + k_lat * cross_term + k_d_cte * self.d_cte_filtered
-            w_target = max(-w_max, min(w_max, w_raw))
-
             severity = max(abs(self.current_error), 0.70 * min(1.0, abs(self.psi_rad)))
             speed_scale = max(0.0, 1.0 - slowdown * severity)
-            v_target = max(v_min, min(v_max, v_min + (v_max - v_min) * speed_scale))
+            v_err = v_min + (v_max - v_min) * speed_scale
+            if use_curv:
+                v_curv = v_max / (1.0 + curv_spd * abs(self.curvature_rad_m))
+                v_target = max(v_min, min(v_err, v_curv))
+                # Since BEV slope psi_rad already covers gentle curve feedforward, apply w_ff only on tight bends
+                excess_k = max(0.0, abs(self.curvature_rad_m) - curv_deadband)
+                signed_excess_k = math.copysign(excess_k, self.curvature_rad_m) if excess_k > 0.0 else 0.0
+                w_ff = curv_ff * v_target * signed_excess_k
+            else:
+                v_target = max(v_min, min(v_max, v_err))
+                w_ff = 0.0
+
+            cross_term = math.atan2(k_cte * self.y_cte_m, max(0.05, abs(self.last_v)) + v_soft)
+            w_raw = k_head * self.psi_rad + k_lat * cross_term + k_d_cte * self.d_cte_filtered + w_ff
+            w_target = max(-w_max, min(w_max, w_raw))
             return v_target, w_target
 
         if ctrl_mode == 'pure_pursuit' and self.lookahead_valid:
             pp_gain = float(self.get_parameter('pp_gain').value)
             pp_min_v_eff = float(self.get_parameter('pp_min_v_eff').value)
             pp_slow = float(self.get_parameter('pp_curvature_slowdown').value)
+            use_curv = bool(self.get_parameter('enable_curvature_preview').value) and self.curvature_received
 
             ld_sq = max(0.04, self.lookahead_x_m ** 2 + self.lookahead_y_m ** 2)
             kappa = (2.0 * self.lookahead_y_m) / ld_sq
+            kappa_slow = max(abs(kappa), abs(self.curvature_rad_m)) if use_curv else abs(kappa)
             self.last_error = self.current_error
 
-            v_target = max(v_min, min(v_max, v_max / (1.0 + pp_slow * abs(kappa))))
+            v_target = max(v_min, min(v_max, v_max / (1.0 + pp_slow * kappa_slow)))
             v_eff = max(v_target, pp_min_v_eff)
             w_target = max(-w_max, min(w_max, pp_gain * v_eff * kappa))
             return v_target, w_target
@@ -698,8 +900,13 @@ class MotionControllerNode(Node):
             self.publish_telemetry(0.0, 0.0)
             return
 
-        # 2. Highest Priority: LiDAR Obstacle Avoidance or Safety Halt
+        # 2. Highest Priority: LiDAR Dynamic Yielding, Adaptive Bypass, or Safety Halt
         enable_avoid = bool(self.get_parameter('enable_obstacle_avoidance').value)
+        enable_yield = bool(self.get_parameter('enable_dynamic_yield').value)
+        dyn_thresh = float(self.get_parameter('dynamic_obs_speed_thresh').value)
+        yield_static_sec = float(self.get_parameter('yield_static_confirm_sec').value)
+        yield_max_sec = float(self.get_parameter('yield_max_wait_sec').value)
+
         if self.state == self.STATE_AVOIDING:
             out = self._step_obstacle_avoidance(now, dt)
             if out is not None:
@@ -710,23 +917,49 @@ class MotionControllerNode(Node):
                 self.pub_cmd.publish(cmd)
                 self.publish_telemetry(v_cmd, w_cmd)
                 return
-        elif self.obstacle_detected:
-            if enable_avoid and self.odom_ready and now >= self.avoid_cooldown_until:
-                self._start_obstacle_avoidance(now)
-                out = self._step_obstacle_avoidance(now, dt)
-                if out is not None:
-                    v_cmd, w_cmd = out
-                    cmd = Twist()
-                    cmd.linear.x = float(v_cmd)
-                    cmd.angular.z = float(w_cmd)
-                    self.pub_cmd.publish(cmd)
-                    self.publish_telemetry(v_cmd, w_cmd)
-                    return
-            else:
-                self.set_state(self.STATE_HALTED_OBSTACLE)
+        elif self.state == self.STATE_YIELDING:
+            if self.obstacle_detected:
+                if self.obs_world_speed_filt >= 0.55 * dyn_thresh:
+                    self.yield_last_motion_time = now
+                stalled = (now - self.yield_last_motion_time) >= yield_static_sec
+                timed_out = (now - self.yield_start_time) >= yield_max_sec
+                if (stalled or timed_out) and enable_avoid and self.odom_ready and now >= self.avoid_cooldown_until:
+                    if self._start_obstacle_avoidance(now):
+                        out = self._step_obstacle_avoidance(now, dt)
+                        if out is not None:
+                            v_cmd, w_cmd = out
+                            cmd = Twist()
+                            cmd.linear.x = float(v_cmd)
+                            cmd.angular.z = float(w_cmd)
+                            self.pub_cmd.publish(cmd)
+                            self.publish_telemetry(v_cmd, w_cmd)
+                            return
                 self.publish_immediate_stop()
                 self.publish_telemetry(0.0, 0.0)
                 return
+        elif self.obstacle_detected:
+            if enable_yield and self.obs_is_dynamic:
+                self.yield_start_time = now
+                self.yield_last_motion_time = now
+                self.set_state(self.STATE_YIELDING)
+                self.publish_immediate_stop()
+                self.publish_telemetry(0.0, 0.0)
+                return
+            if enable_avoid and self.odom_ready and now >= self.avoid_cooldown_until:
+                if self._start_obstacle_avoidance(now):
+                    out = self._step_obstacle_avoidance(now, dt)
+                    if out is not None:
+                        v_cmd, w_cmd = out
+                        cmd = Twist()
+                        cmd.linear.x = float(v_cmd)
+                        cmd.angular.z = float(w_cmd)
+                        self.pub_cmd.publish(cmd)
+                        self.publish_telemetry(v_cmd, w_cmd)
+                        return
+            self.set_state(self.STATE_HALTED_OBSTACLE)
+            self.publish_immediate_stop()
+            self.publish_telemetry(0.0, 0.0)
+            return
 
         # 3. Advance Line-Tracking State Machine
         self._update_state_machine(now)

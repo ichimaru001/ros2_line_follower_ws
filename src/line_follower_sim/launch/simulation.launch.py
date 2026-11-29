@@ -23,6 +23,7 @@ from launch.actions import (
     OpaqueFunction,
     SetEnvironmentVariable,
 )
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -40,7 +41,11 @@ def _launch_world_and_spawn(context, *args, **kwargs):
     yaw_pose = LaunchConfiguration('yaw_pose').perform(context)
 
     # 1. Select World File
-    if track_choice in ('track6', 'track6_junctions', 'junctions', 'markers', '6'):
+    is_dynamic_track = False
+    if track_choice in ('track7', 'track7_dynamic_obstacles', 'dynamic', 'obstacles', '7'):
+        world_file = os.path.join(pkg_share, 'worlds', 'track7_dynamic_obstacles.world')
+        is_dynamic_track = True
+    elif track_choice in ('track6', 'track6_junctions', 'junctions', 'markers', '6'):
         world_file = os.path.join(pkg_share, 'worlds', 'track6_junctions.world')
     elif track_choice in ('track5', 'track5_labyrinth', 'labyrinth', 'overlap', '5'):
         world_file = os.path.join(pkg_share, 'worlds', 'track5_labyrinth.world')
@@ -76,10 +81,13 @@ def _launch_world_and_spawn(context, *args, **kwargs):
         launch_arguments={'world': world_file, 'verbose': 'true'}.items(),
     )
 
+    gui_choice = LaunchConfiguration('gui')
+
     gzclient_cmd = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(pkg_gazebo_ros, 'launch', 'gzclient.launch.py')
-        )
+        ),
+        condition=IfCondition(gui_choice),
     )
 
     robot_state_publisher_node = Node(
@@ -107,12 +115,25 @@ def _launch_world_and_spawn(context, *args, **kwargs):
         output='screen',
     )
 
-    return [
+    actions = [
         gzserver_cmd,
         gzclient_cmd,
         robot_state_publisher_node,
         spawn_turtlebot_node,
     ]
+
+    if is_dynamic_track:
+        actions.append(
+            Node(
+                package='line_follower_sim',
+                executable='node_moving_obstacle',
+                name='node_moving_obstacle',
+                output='screen',
+                parameters=[{'use_sim_time': use_sim_time}],
+            )
+        )
+
+    return actions
 
 
 def generate_launch_description():
@@ -146,7 +167,12 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'track',
             default_value='track1',
-            description='Track world: "track1", "track2", "track3", "track4", "track5", or "track6" (color junctions)',
+            description='Track world: "track1" .. "track7" (dynamic obstacles)',
+        ),
+        DeclareLaunchArgument(
+            'gui',
+            default_value='true',
+            description='Launch Gazebo GUI client (false for headless CI/benchmarking)',
         ),
         DeclareLaunchArgument(
             'use_sim_time',

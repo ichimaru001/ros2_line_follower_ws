@@ -75,6 +75,9 @@ class LineDetectorNode(Node):
         self.declare_parameter('lookahead_dist_m', 0.34)
         self.declare_parameter('bev_inter_width_ratio', 2.35)
         self.declare_parameter('bev_max_slice_step_ratio', 0.15)
+        self.declare_parameter('curvature_preview_x_m', 0.36)
+        self.declare_parameter('curvature_max_abs', 4.0)
+        self.declare_parameter('curvature_fit_max_rms_m', 0.055)
 
         # Multi-Color Junction Decision Markers
         self.declare_parameter('markers_enabled', True)
@@ -99,6 +102,7 @@ class LineDetectorNode(Node):
         self.prev_bev_time = 0.0
         self.filt_y_cte_m = 0.0
         self.filt_psi_rad = 0.0
+        self.filt_kappa_m = 0.0
         self.active_turn_bias = None
         self.active_turn_bias_until = 0.0
 
@@ -125,6 +129,7 @@ class LineDetectorNode(Node):
         self.pub_error = self.create_publisher(Float32, '/line/error', 10)
         self.pub_pose_error = self.create_publisher(Vector3, '/line/pose_error', 10)
         self.pub_lookahead = self.create_publisher(Point, '/line/lookahead_point', 10)
+        self.pub_curvature = self.create_publisher(Float32, '/line/curvature', 10)
         self.pub_detected = self.create_publisher(Bool, '/line/detected', 10)
         self.pub_intersection = self.create_publisher(Bool, '/line/intersection', 10)
         self.pub_marker = self.create_publisher(String, '/line/marker', 10)
@@ -398,6 +403,8 @@ class LineDetectorNode(Node):
 
         y_cte_m = 0.0
         psi_rad = 0.0
+        kappa_m = 0.0
+        poly_coeffs = None
         look_x_m = 0.0
         look_y_m = 0.0
         look_valid = False
@@ -425,14 +432,51 @@ class LineDetectorNode(Node):
             else:
                 raw_psi = float(math.atan2(fit_pts[0][3], max(0.15, fit_pts[0][2])))
 
+            # Quadratic Polynomial Curvature Preview: Y(X) = a*X^2 + b*X + c
+            raw_kappa = 0.0
+            curv_x = float(self.get_parameter('curvature_preview_x_m').value)
+            curv_max = float(self.get_parameter('curvature_max_abs').value)
+            curv_max_rms = float(self.get_parameter('curvature_fit_max_rms_m').value)
+            x_min = float(self.get_parameter('bev_x_min_m').value)
+            x_max = float(self.get_parameter('bev_x_max_m').value)
+
+            if not is_intersection and len(accepted_bev) >= 3:
+                all_x = np.array([p[2] for p in accepted_bev], dtype=np.float64)
+                all_y = np.array([p[3] for p in accepted_bev], dtype=np.float64)
+                if np.ptp(all_x) > 0.10:
+                    coeffs = np.polyfit(all_x, all_y, 2)
+                    pred_y = np.polyval(coeffs, all_x)
+                    fit_rms = float(np.sqrt(np.mean((all_y - pred_y) ** 2)))
+                    if fit_rms <= curv_max_rms:
+                        a_q, b_q, c_q = float(coeffs[0]), float(coeffs[1]), float(coeffs[2])
+                        poly_coeffs = (a_q, b_q, c_q)
+                        sample_xs = (
+                            max(x_min + 0.04, 0.24),
+                            float(np.clip(curv_x, x_min + 0.04, x_max - 0.02)),
+                            max(x_min + 0.08, x_max - 0.05),
+                        )
+                        kappas = []
+                        for sx in sample_xs:
+                            dy = 2.0 * a_q * sx + b_q
+                            ddy = 2.0 * a_q
+                            kappas.append(ddy / ((1.0 + dy * dy) ** 1.5))
+                        # Blend preview midpoint curvature with peak magnitude across horizon
+                        k_mid = kappas[1]
+                        k_peak = max(kappas, key=lambda v: abs(v))
+                        raw_kappa = 0.55 * k_mid + 0.45 * k_peak
+                        raw_kappa = float(np.clip(raw_kappa, -curv_max, curv_max))
+
             if filt_valid:
                 y_cte_m = 0.65 * raw_y_cte + 0.35 * self.filt_y_cte_m
                 psi_rad = 0.55 * raw_psi + 0.45 * self.filt_psi_rad
+                kappa_m = 0.45 * raw_kappa + 0.55 * self.filt_kappa_m
             else:
                 y_cte_m = raw_y_cte
                 psi_rad = raw_psi
+                kappa_m = raw_kappa
             self.filt_y_cte_m = y_cte_m
             self.filt_psi_rad = psi_rad
+            self.filt_kappa_m = kappa_m
 
             # Pure Pursuit target: accepted slice closest to desired lookahead distance
             if not is_intersection:
@@ -452,12 +496,15 @@ class LineDetectorNode(Node):
             detected = True
             _, y_cte_m = self.bev_px_to_metric(self.prev_bev_bx, bev_h - 30.0)
             norm_error = float(np.clip(-y_cte_m / max(0.10, half_w), -1.0, 1.0))
+            self.filt_kappa_m = 0.0
 
         return {
             'detected': detected,
             'error': norm_error,
             'y_cte_m': float(y_cte_m),
             'psi_rad': float(psi_rad),
+            'kappa_m': float(kappa_m),
+            'poly_coeffs': poly_coeffs,
             'look_x_m': float(look_x_m),
             'look_y_m': float(look_y_m),
             'look_valid': look_valid,
@@ -668,6 +715,7 @@ class LineDetectorNode(Node):
         error_msg = Float32()
         pose_err_msg = Vector3()
         look_msg = Point()
+        curv_msg = Float32()
 
         bev_data = None
         cam_result = None
@@ -683,6 +731,7 @@ class LineDetectorNode(Node):
             look_msg.x = float(bev_data['look_x_m'])
             look_msg.y = float(bev_data['look_y_m'])
             look_msg.z = 1.0 if bev_data['look_valid'] else 0.0
+            curv_msg.data = float(bev_data['kappa_m'])
             active_area = bev_data['pixel_area']
             hud_mode = 'IPM_BEV'
         else:
@@ -719,6 +768,7 @@ class LineDetectorNode(Node):
             self.pub_error.publish(error_msg)
             self.pub_pose_error.publish(pose_err_msg)
             self.pub_lookahead.publish(look_msg)
+            self.pub_curvature.publish(curv_msg)
 
         if self.get_parameter('publish_debug_image').value:
             debug_frame = self.render_hud(
@@ -794,7 +844,28 @@ class LineDetectorNode(Node):
                 cv2.circle(bev_vis, (int(bx), int(by)), 5, col, -1)
 
             acc = bev_data['bev_accepted']
-            if len(acc) >= 2:
+            scale = float(self.get_parameter('bev_px_per_m').value)
+            x_min = float(self.get_parameter('bev_x_min_m').value)
+            x_max = float(self.get_parameter('bev_x_max_m').value)
+            half_w = float(self.get_parameter('bev_half_width_m').value)
+
+            poly = bev_data.get('poly_coeffs')
+            if poly is not None:
+                a_q, b_q, c_q = poly
+                curve_pts = []
+                for sx in np.linspace(x_min + 0.02, x_max - 0.02, 16):
+                    sy = a_q * sx * sx + b_q * sx + c_q
+                    px_x = int(np.clip((half_w - sy) * scale, 0, bw_px - 1))
+                    px_y = int(np.clip((x_max - sx) * scale, 0, bh_px - 1))
+                    curve_pts.append([px_x, px_y])
+                cv2.polylines(
+                    bev_vis,
+                    [np.array(curve_pts, dtype=np.int32)],
+                    isClosed=False,
+                    color=(255, 80, 255),
+                    thickness=3,
+                )
+            elif len(acc) >= 2:
                 cv2.line(
                     bev_vis,
                     (int(acc[0][0]), int(acc[0][1])),
@@ -802,9 +873,6 @@ class LineDetectorNode(Node):
                     (255, 80, 0), 3
                 )
             if bev_data['look_valid']:
-                scale = float(self.get_parameter('bev_px_per_m').value)
-                x_max = float(self.get_parameter('bev_x_max_m').value)
-                half_w = float(self.get_parameter('bev_half_width_m').value)
                 lx_px = int((half_w - bev_data['look_y_m']) * scale)
                 ly_px = int((x_max - bev_data['look_x_m']) * scale)
                 cv2.circle(bev_vis, (lx_px, ly_px), 7, (0, 0, 255), -1)
@@ -841,7 +909,7 @@ class LineDetectorNode(Node):
         if bev_data is not None:
             sub_txt = (
                 f'CTE: {bev_data["y_cte_m"]:+.3f}m | Psi: {math.degrees(bev_data["psi_rad"]):+.1f}deg | '
-                f'{hud_mode} ({preset_name.upper()})'
+                f'K: {bev_data["kappa_m"]:+.2f}/m | {hud_mode}'
             )
         else:
             sub_txt = f'Err: {error:+.3f} | Area: {int(pixel_area)} px | {hud_mode} ({preset_name.upper()})'

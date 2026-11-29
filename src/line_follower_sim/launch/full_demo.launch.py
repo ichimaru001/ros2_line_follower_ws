@@ -23,23 +23,32 @@ from launch.substitutions import LaunchConfiguration
 
 def generate_launch_description():
     pkg_share = get_package_share_directory('line_follower_sim')
+    default_params_file = os.path.join(pkg_share, 'config', 'params.yaml')
 
     model = LaunchConfiguration('model')
     track = LaunchConfiguration('track')
     use_rviz = LaunchConfiguration('use_rviz')
+    gui = LaunchConfiguration('gui')
+    params_file = LaunchConfiguration('params_file')
+    enable_benchmark = LaunchConfiguration('enable_benchmark')
 
     sim_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(pkg_share, 'launch', 'simulation.launch.py')
         ),
-        launch_arguments={'model': model, 'track': track}.items(),
+        launch_arguments={'model': model, 'track': track, 'gui': gui}.items(),
     )
 
     follower_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(pkg_share, 'launch', 'line_follower.launch.py')
         ),
-        launch_arguments={'use_rviz': use_rviz, 'track': track}.items(),
+        launch_arguments={
+            'use_rviz': use_rviz,
+            'track': track,
+            'params_file': params_file,
+            'enable_benchmark': enable_benchmark,
+        }.items(),
     )
 
     return LaunchDescription([
@@ -51,12 +60,27 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'track',
             default_value='track1',
-            description='Track world to load: "track1" .. "track6"',
+            description='Track world to load: "track1" .. "track7"',
         ),
         DeclareLaunchArgument(
             'use_rviz',
             default_value='true',
             description='Launch RViz2 HUD alongside Gazebo',
+        ),
+        DeclareLaunchArgument(
+            'gui',
+            default_value='true',
+            description='Launch Gazebo GUI client (false for headless benchmarking)',
+        ),
+        DeclareLaunchArgument(
+            'params_file',
+            default_value=default_params_file,
+            description='Full path to ROS 2 parameter YAML override file',
+        ),
+        DeclareLaunchArgument(
+            'enable_benchmark',
+            default_value='true',
+            description='Launch Automated Lap Benchmark Logger node',
         ),
         sim_launch,
         follower_launch,

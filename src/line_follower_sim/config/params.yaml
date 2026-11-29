@@ -50,6 +50,9 @@ node_line_detector:
     lookahead_dist_m: 0.34
     bev_inter_width_ratio: 2.35
     bev_max_slice_step_ratio: 0.15
+    curvature_preview_x_m: 0.36
+    curvature_max_abs: 4.0
+    curvature_fit_max_rms_m: 0.055
 
     # Multi-Color Junction Decision Markers (Green=Left, Blue=Right, Red=Station Stop)
     markers_enabled: true
@@ -91,10 +94,16 @@ node_motion_controller:
     pp_curvature_slowdown: 0.45
 
     # Dynamic Adaptive Speed Profile
-    v_max: 0.20                 # Straightaway linear velocity (m/s)
+    v_max: 0.24                 # Straightaway linear velocity (m/s)
     v_min: 0.05                 # Tight-curve minimum linear velocity (m/s)
     w_max: 1.80                 # Maximum angular velocity magnitude (rad/s)
     curve_slowdown_gain: 0.85   # Attenuates linear.x as |error| increases
+
+    # BEV Polynomial Curvature Preview & Feedforward Cornering
+    enable_curvature_preview: true
+    curv_ff_gain: 0.25          # Feedforward boost for tight curves above curv_ff_deadband
+    curv_ff_deadband: 1.15      # Deadband (1/m): gentle arcs already handled by BEV heading psi_rad
+    curv_speed_gain: 0.28       # Pre-brakes ahead of upcoming curves before CTE grows
 
     # Slew-Rate Acceleration Limiters (smooths torque transitions)
     accel_linear_max: 0.45      # Max linear acceleration (m/s^2)
@@ -123,25 +132,37 @@ node_motion_controller:
     search_angular_speed: 0.60  # In-place search spin rate (rad/s)
     search_timeout_sec: 3.0     # Fail-safe stop after 3.0 seconds without line
 
-    # Front LiDAR Sector Filter & Obstacle Bypass (LDS-01 /scan)
+    # Front LiDAR Sector Filter, Dynamic Yielding & Contour Obstacle Bypass (LDS-01 /scan)
     enable_obstacle_stop: true
     enable_obstacle_avoidance: true  # Steers around obstacle instead of halting indefinitely
+    enable_dynamic_yield: true       # Yield briefly if obstacle is actively moving across path
     obstacle_front_angle_deg: 20.0   # Checks [-20 deg, +20 deg] front cone
     obstacle_min_range: 0.08         # Ignore self-collisions < 0.08 m
-    obstacle_stop_distance: 0.40     # Trigger halt/bypass when obstacle is within 0.40 m
+    obstacle_stop_distance: 0.40     # Trigger halt/yield/bypass when obstacle is within 0.40 m
     obstacle_resume_distance: 0.48   # Clear threshold beyond 0.48 m
 
-    avoid_turn_angle_rad: 0.78       # ~45 deg outward turn
-    avoid_rejoin_angle_rad: 0.85     # ~49 deg cut-back toward line
-    avoid_lateral_dist: 0.34         # Outward clearance distance (m)
-    avoid_pass_dist: 0.45            # Parallel pass distance beside box (m)
+    dynamic_obs_speed_thresh: 0.07   # m/s world-frame velocity threshold to flag moving obstacle
+    dynamic_obs_window_sec: 0.45     # Scan history window for world-frame motion estimation
+    yield_static_confirm_sec: 1.50   # Transition to bypass if moving obstacle stops for this long
+    yield_max_wait_sec: 4.50         # Max yield wait before attempting bypass
+
+    avoid_turn_angle_rad: 0.78       # ~45 deg nominal outward turn
+    avoid_rejoin_angle_rad: 0.62     # ~35 deg shallow cut-back for smooth Stanley rejoin
+    avoid_lateral_dist: 0.34         # Nominal outward clearance distance (m)
+    avoid_pass_dist: 0.45            # Fallback pass distance (m)
     avoid_max_rejoin_dist: 1.40      # Max rejoin travel before falling back to SEARCHING (m)
     avoid_speed: 0.16
     avoid_turn_speed: 1.15
-    avoid_rejoin_curve_w: 0.32       # Gentle rejoin arc toward curved tracks
+    avoid_rejoin_curve_w: 0.22       # Gentle rejoin arc toward curved tracks
     avoid_emergency_dist: 0.22
     avoid_timeout_sec: 30.0
     avoid_cooldown_sec: 1.50
+    avoid_min_side_clearance: 0.36   # Minimum open side corridor width to initiate bypass (m)
+    avoid_wall_target_dist: 0.32     # Target lateral clearance while contour-following obstacle (m)
+    avoid_contour_gain: 1.10         # P-gain regulating distance from obstacle side wall
+    avoid_pass_clear_dist: 0.48      # Inner side threshold confirming obstacle trailing edge passed (m)
+    avoid_min_pass_dist: 0.26        # Minimum forward pass advance before trailing-edge check (m)
+    avoid_outer_guard_dist: 0.26     # Outer wall safety threshold during CONTOUR_OUT (m)
 
 
 node_benchmark_logger:

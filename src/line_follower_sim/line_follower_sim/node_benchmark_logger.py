@@ -32,7 +32,8 @@ class BenchmarkLoggerNode(Node):
     CSV_HEADERS = [
         'track', 'record_type', 'lap_number', 'duration_sec', 'distance_m',
         'avg_speed_mps', 'rmse_error', 'mae_error', 'max_error',
-        'detected_pct', 'intersection_locks', 'coasts', 'searches', 'avoidances', 'station_stops'
+        'detected_pct', 'intersection_locks', 'coasts', 'searches',
+        'avoidances', 'station_stops', 'yields'
     ]
 
     def __init__(self):
@@ -100,6 +101,7 @@ class BenchmarkLoggerNode(Node):
             'searches': 0,
             'avoidances': 0,
             'station_stops': 0,
+            'yields': 0,
         }
 
     def status_callback(self, msg: String):
@@ -115,6 +117,7 @@ class BenchmarkLoggerNode(Node):
                 'SEARCHING': 'searches',
                 'AVOIDING': 'avoidances',
                 'STATION_STOP': 'station_stops',
+                'YIELDING': 'yields',
             }
             stat_key = key_map.get(new_state)
             if stat_key:
@@ -122,6 +125,8 @@ class BenchmarkLoggerNode(Node):
                 self.total_stats[stat_key] += 1
 
     def detected_callback(self, msg: Bool):
+        if self.current_state == 'AVOIDING':
+            return
         for bucket in (self.lap_stats, self.total_stats):
             bucket['det_total'] += 1
             if msg.data:
@@ -198,6 +203,7 @@ class BenchmarkLoggerNode(Node):
             'searches': bucket['searches'],
             'avoidances': bucket['avoidances'],
             'station_stops': bucket['station_stops'],
+            'yields': bucket['yields'],
         }
 
     def publish_summary(self):
@@ -208,7 +214,8 @@ class BenchmarkLoggerNode(Node):
             f'track={self.track_name} | laps={self.lap_count} | dist={row["distance_m"]}m | '
             f'v_avg={row["avg_speed_mps"]}m/s | RMSE={row["rmse_error"]} | MAE={row["mae_error"]} | '
             f'det={row["detected_pct"]}% | locks={row["intersection_locks"]} coasts={row["coasts"]} '
-            f'searches={row["searches"]} avoids={row["avoidances"]} stops={row["station_stops"]}'
+            f'searches={row["searches"]} avoids={row["avoidances"]} stops={row["station_stops"]} '
+            f'yields={row["yields"]}'
         )
         self.pub_benchmark.publish(msg)
 
