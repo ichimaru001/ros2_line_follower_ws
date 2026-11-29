@@ -27,6 +27,7 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from rclpy.signals import SignalHandlerOptions
+from rcl_interfaces.msg import SetParametersResult
 from geometry_msgs.msg import Point, PoseStamped, Twist, Vector3
 from nav_msgs.msg import Odometry, Path
 from sensor_msgs.msg import LaserScan
@@ -37,6 +38,15 @@ from visualization_msgs.msg import Marker, MarkerArray
 def _normalize_angle(angle: float) -> float:
     """Wrap angle cleanly to [-pi, pi]."""
     return math.atan2(math.sin(angle), math.cos(angle))
+
+
+def compute_curved_coast_w(last_kappa: float, last_psi: float, last_w: float, coast_speed: float) -> float:
+    """Compute curvature-guided angular rate for bridging straight or curved broken-tape gaps."""
+    if abs(last_kappa) > 0.15:
+        w_poly = (coast_speed * last_kappa) + (0.35 * last_psi)
+        return max(-0.85, min(0.85, 0.75 * w_poly + 0.25 * last_w))
+    w_straight = 0.35 * last_psi + 0.25 * last_w
+    return max(-0.25, min(0.25, w_straight))
 
 
 class MotionControllerNode(Node):
@@ -184,6 +194,8 @@ class MotionControllerNode(Node):
         self.lookahead_valid = False
         self.curvature_rad_m = 0.0
         self.curvature_received = False
+        self.last_valid_kappa = 0.0
+        self.last_valid_psi = 0.0
 
         self.last_vision_msg_time = None
         self.line_lost_start_time = None
@@ -282,11 +294,32 @@ class MotionControllerNode(Node):
 
         self.timer = self.create_timer(1.0 / 30.0, self.control_loop)
         self.status_log_counter = 0
+        self.add_on_set_parameters_callback(self._on_params_changed)
 
         self.get_logger().info(
             f'MotionControllerNode initialized (Mode={self.get_parameter("controller_mode").value} '
-            f'+ Intersection Lock + Coasting + LiDAR Bypass).'
+            f'+ Intersection Lock + Curved Coasting + LiDAR Bypass).'
         )
+
+    def _on_params_changed(self, params):
+        v_min = float(self.get_parameter('v_min').value)
+        v_max = float(self.get_parameter('v_max').value)
+        for p in params:
+            if p.name == 'controller_mode':
+                mode = str(p.value).strip().lower()
+                if mode not in ('stanley', 'pure_pursuit', 'pid', 'ir_pid'):
+                    return SetParametersResult(successful=False, reason=f'Unsupported controller_mode: {mode}')
+            elif p.name == 'v_min':
+                v_min = float(p.value)
+                if v_min <= 0.0 or v_min > v_max:
+                    return SetParametersResult(successful=False, reason='v_min must be > 0 and <= v_max')
+            elif p.name == 'v_max':
+                v_max = float(p.value)
+                if v_max < v_min or v_max > 1.5:
+                    return SetParametersResult(successful=False, reason='v_max must be >= v_min and <= 1.5')
+            elif p.name == 'w_max' and float(p.value) <= 0.0:
+                return SetParametersResult(successful=False, reason='w_max must be > 0')
+        return SetParametersResult(successful=True)
 
     def _is_ir_mode(self) -> bool:
         return str(self.get_parameter('controller_mode').value).strip().lower() == 'ir_pid'
@@ -302,6 +335,8 @@ class MotionControllerNode(Node):
         self.y_cte_m = float(msg.x)
         self.psi_rad = float(msg.y)
         self.pose_error_received = True
+        if self.line_detected:
+            self.last_valid_psi = self.psi_rad
         if not self._is_ir_mode() and abs(self.y_cte_m) > 0.01:
             # y_cte_m > 0 means line on LEFT (-1.0), < 0 means line on RIGHT (+1.0)
             self.last_error_sign = -1.0 if self.y_cte_m >= 0.0 else 1.0
@@ -314,6 +349,8 @@ class MotionControllerNode(Node):
     def curvature_callback(self, msg: Float32):
         self.curvature_rad_m = float(msg.data)
         self.curvature_received = True
+        if self.line_detected:
+            self.last_valid_kappa = self.curvature_rad_m
 
     def detected_callback(self, msg: Bool):
         if self._is_ir_mode():
@@ -848,7 +885,10 @@ class MotionControllerNode(Node):
         ):
             self.coast_attempted_for_loss = True
             self.coast_end_time = now + coast_sec
-            self.coast_w = max(-0.20, min(0.20, 0.25 * self.last_w))
+            coast_v = float(self.get_parameter('coast_speed').value)
+            self.coast_w = compute_curved_coast_w(
+                self.last_valid_kappa, self.last_valid_psi, self.last_w, coast_v
+            )
             self.set_state(self.STATE_COASTING)
             return
 

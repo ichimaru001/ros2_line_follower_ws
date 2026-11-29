@@ -34,6 +34,7 @@ node_line_detector:
     min_line_pixels: 400.0
     publish_debug_image: true
     enable_rviz_markers: true
+    enable_hud_sparkline: true
 
     # Features #1 & #2: Sliding-Window Contour Locking & Intersection Rejection
     # Set tracking_mode to "global_moments" to revert to legacy whole-ROI moments
@@ -199,6 +200,7 @@ node_ir_array:
     channel_thresh: 0.52
     publish_debug_image: true
     enable_rviz_markers: true
+    enable_hud_sparkline: true
 
 
 node_benchmark_logger:

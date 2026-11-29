@@ -29,7 +29,7 @@ import time
 import yaml
 from ament_index_python.packages import get_package_share_directory
 
-DEFAULT_TRACKS = ['track1', 'track2', 'track3', 'track4', 'track5', 'track6', 'track7', 'track8']
+DEFAULT_TRACKS = ['track1', 'track2', 'track3', 'track4', 'track5', 'track6', 'track7', 'track8', 'track9']
 DEFAULT_CONTROLLERS = ['stanley']
 
 SUMMARY_HEADERS = [
@@ -298,24 +298,66 @@ def generate_report(summary_rows: list, out_dir: str, make_plots: bool = True):
 
             labels = [f'{r["track"]}\n({r["controller"]})' for r in summary_rows]
             rmses = [float(r['rmse_error']) for r in summary_rows]
+            maes = [float(r['mae_error']) for r in summary_rows]
+            max_errs = [float(r['max_error']) for r in summary_rows]
+            det_pcts = [float(r['detected_pct']) for r in summary_rows]
             speeds = [float(r['avg_speed_mps']) for r in summary_rows]
+            durations = [float(r['duration_sec']) for r in summary_rows]
+            avoids = [int(r['avoidances']) for r in summary_rows]
+            yields = [int(r['yields']) for r in summary_rows]
+            coasts = [int(r['coasts']) for r in summary_rows]
+            searches = [int(r['searches']) for r in summary_rows]
             colors = ['#2ca02c' if r['status'] == 'PASS' else '#d62728' for r in summary_rows]
 
-            fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(max(8, len(labels) * 1.3), 7), sharex=True)
+            fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(
+                2, 2, figsize=(max(11, len(labels) * 1.9), 8.5), sharex=True
+            )
             x = list(range(len(labels)))
+            w = 0.36
 
-            ax1.bar(x, rmses, color=colors, alpha=0.85)
-            ax1.set_ylabel('Tracking RMSE (norm)')
-            ax1.set_title('Line Follower Automated Benchmark Comparison')
+            # 1. Tracking RMSE & MAE
+            ax1.bar([xi - w / 2 for xi in x], rmses, width=w, color=colors, alpha=0.88, label='RMSE')
+            ax1.bar([xi + w / 2 for xi in x], maes, width=w, color='#9467bd', alpha=0.80, label='MAE')
+            ax1.set_ylabel('Normalized Error')
+            ax1.set_title('Tracking Accuracy (RMSE vs MAE)')
+            ax1.legend(loc='upper right', fontsize=8)
             ax1.grid(axis='y', linestyle='--', alpha=0.4)
 
-            ax2.bar(x, speeds, color='#1f77b4', alpha=0.85)
-            ax2.set_ylabel('Avg Speed (m/s)')
-            ax2.set_xticks(x)
-            ax2.set_xticklabels(labels, rotation=15, ha='right')
+            # 2. Peak Error & Detection Rate
+            ax2.bar(x, max_errs, width=0.45, color='#ff7f0e', alpha=0.85, label='Max Err')
+            ax2.set_ylabel('Peak |Error| (norm)')
+            ax2.set_title('Peak Error & Line Detection (%)')
             ax2.grid(axis='y', linestyle='--', alpha=0.4)
+            ax2b = ax2.twinx()
+            ax2b.plot(x, det_pcts, color='#17becf', marker='o', linewidth=2, label='Det %')
+            ax2b.set_ylim(0, 108)
+            ax2b.set_ylabel('Detection (%)')
 
-            plt.tight_layout()
+            # 3. Average Speed & Lap Duration
+            ax3.bar(x, speeds, width=0.45, color='#1f77b4', alpha=0.85, label='Avg Speed (m/s)')
+            ax3.set_ylabel('Avg Speed (m/s)')
+            ax3.set_title('Speed vs Lap Duration')
+            ax3.grid(axis='y', linestyle='--', alpha=0.4)
+            ax3b = ax3.twinx()
+            ax3b.plot(x, durations, color='#34495e', marker='s', linewidth=1.8, linestyle='--', label='Duration (s)')
+            ax3b.set_ylabel('Duration (s)')
+
+            # 4. Autonomy Event Counts
+            ax4.bar([xi - 0.30 for xi in x], avoids, width=0.18, color='#00bcd4', label='Avoids')
+            ax4.bar([xi - 0.10 for xi in x], yields, width=0.18, color='#e91e63', label='Yields')
+            ax4.bar([xi + 0.10 for xi in x], coasts, width=0.18, color='#ffc107', label='Coasts')
+            ax4.bar([xi + 0.30 for xi in x], searches, width=0.18, color='#795548', label='Searches')
+            ax4.set_ylabel('Event Count')
+            ax4.set_title('Autonomy Events (Avoid / Yield / Coast / Search)')
+            ax4.legend(loc='upper right', fontsize=8)
+            ax4.grid(axis='y', linestyle='--', alpha=0.4)
+
+            for ax in (ax3, ax4):
+                ax.set_xticks(x)
+                ax.set_xticklabels(labels, rotation=15, ha='right')
+
+            fig.suptitle('Line Follower Multi-Metric Benchmark Comparison', fontsize=13, fontweight='bold')
+            plt.tight_layout(rect=[0, 0, 1, 0.96])
             plot_path = os.path.join(out_dir, 'benchmark_comparison.png')
             plt.savefig(plot_path, dpi=150)
             plt.close(fig)

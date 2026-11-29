@@ -23,11 +23,26 @@ import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
+from rcl_interfaces.msg import SetParametersResult
 from cv_bridge import CvBridge, CvBridgeError
 from geometry_msgs.msg import Point
 from sensor_msgs.msg import Image
 from std_msgs.msg import Bool, ColorRGBA, Float32, Float32MultiArray
 from visualization_msgs.msg import Marker, MarkerArray
+
+
+def compute_ir_centroid_error(scores: list, thresh: float = 0.52) -> tuple:
+    """Compute discrete IR array activation status and normalized centroid error [-1..+1]."""
+    n_ch = len(scores)
+    if n_ch == 0:
+        return False, 0.0
+    weights = np.linspace(-1.0, 1.0, n_ch)
+    active_vals = [max(0.0, float(s) - 0.15) if float(s) >= thresh else 0.0 for s in scores]
+    total_act = sum(active_vals)
+    if total_act <= 1e-4:
+        return False, 0.0
+    err = float(sum(w_i * a_i for w_i, a_i in zip(weights, active_vals)) / total_act)
+    return True, float(np.clip(err, -1.0, 1.0))
 
 
 class VirtualIRArrayNode(Node):
@@ -73,11 +88,26 @@ class VirtualIRArrayNode(Node):
         self.pub_detected = self.create_publisher(Bool, '/ir_bar/detected', 10)
         self.pub_markers = self.create_publisher(MarkerArray, '/ir_bar/markers', 10)
         self.pub_debug = self.create_publisher(Image, '/ir_bar/debug_image', 10)
+        self.add_on_set_parameters_callback(self._on_params_changed)
 
         self.get_logger().info(
             f'VirtualIRArrayNode started (Channels={self.get_parameter("num_channels").value} | '
             f'Preset={self.get_parameter("color_preset").value} | Topics: {ir_topic}, fallback {cam_topic})'
         )
+
+    def _on_params_changed(self, params):
+        for p in params:
+            if p.name == 'color_preset':
+                val = str(p.value).strip().lower()
+                if val not in ('yellow', 'black', 'custom'):
+                    return SetParametersResult(successful=False, reason=f'Unsupported color_preset: {val}')
+            elif p.name == 'num_channels' and int(p.value) < 3:
+                return SetParametersResult(successful=False, reason='num_channels must be >= 3')
+            elif p.name == 'channel_thresh' and not (0.05 <= float(p.value) <= 0.95):
+                return SetParametersResult(successful=False, reason='channel_thresh must be in [0.05, 0.95]')
+            elif p.name == 'sensor_span_m' and float(p.value) <= 0.02:
+                return SetParametersResult(successful=False, reason='sensor_span_m must be > 0.02')
+        return SetParametersResult(successful=True)
 
     def dedicated_ir_callback(self, msg: Image):
         self.last_dedicated_ir_time = time.monotonic()
@@ -154,17 +184,9 @@ class VirtualIRArrayNode(Node):
             strip = frame[y_start:y_end, :]
 
         scores, boxes, preset = self._compute_channel_scores(strip, is_dedicated=is_dedicated)
-        n_ch = len(scores)
         thresh = float(self.get_parameter('channel_thresh').value)
-        weights = np.linspace(-1.0, 1.0, n_ch)
-
-        active_vals = [max(0.0, s - 0.15) if s >= thresh else 0.0 for s in scores]
-        total_act = sum(active_vals)
-        detected = total_act > 1e-4
-
+        detected, err = compute_ir_centroid_error(scores, thresh=thresh)
         if detected:
-            err = float(sum(w_i * a_i for w_i, a_i in zip(weights, active_vals)) / total_act)
-            err = float(np.clip(err, -1.0, 1.0))
             self.last_error = err
         else:
             err = float(self.last_error)

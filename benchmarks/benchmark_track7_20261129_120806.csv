@@ -1,0 +1,4 @@
+track,record_type,lap_number,duration_sec,distance_m,avg_speed_mps,rmse_error,mae_error,max_error,detected_pct,intersection_locks,coasts,searches,avoidances,station_stops,yields
+track7,LAP,1,109.77,18.61,0.170,0.0449,0.0202,0.3094,100.0,0,0,0,2,0,0
+track7,LAP,2,110.73,18.94,0.171,0.0414,0.0231,0.2745,100.0,0,0,0,2,0,0
+track7,TOTAL_SUMMARY,2,260.18,44.11,0.170,0.0428,0.0216,0.3094,100.0,0,0,0,5,0,0

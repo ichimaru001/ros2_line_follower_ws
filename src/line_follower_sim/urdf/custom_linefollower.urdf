@@ -62,13 +62,17 @@
       <material name="metal_silver"/>
     </visual>
     <visual>
-      <origin xyz="0.098 0.0 0.023" rpy="0 0.65 0"/>
-      <geometry><box size="0.008 0.016 0.024"/></geometry>
-      <material name="cam_housing"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://line_follower_sim/models/custom_linefollower/meshes/LiDAR_360_Module_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="lidar_ring"/>
     </visual>
     <visual>
-      <origin xyz="0.0 0.0 0.028" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.019" length="0.024"/></geometry>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://line_follower_sim/models/custom_linefollower/meshes/Front_Camera_Module_1.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
       <material name="cam_housing"/>
     </visual>
     <inertial>
@@ -137,41 +141,14 @@
     <child link="base_scan"/>
     <origin xyz="0.0 0.0 0.047" rpy="0 0 0"/>
   </joint>
-  <link name="base_scan">
-    <visual>
-      <origin xyz="0 0 -0.004" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.026" length="0.006"/></geometry>
-      <material name="lidar_ring"/>
-    </visual>
-    <visual>
-      <origin xyz="0 0 0.001" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.0235" length="0.006"/></geometry>
-      <material name="lidar_optic"/>
-    </visual>
-    <visual>
-      <origin xyz="0 0 0.0055" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.025" length="0.004"/></geometry>
-      <material name="pcb_blue"/>
-    </visual>
-  </link>
+  <link name="base_scan"/>
 
   <joint name="camera_joint" type="fixed">
     <parent link="base_link"/>
     <child link="camera_link"/>
     <origin xyz="0.110 0.0 0.033" rpy="0 0.5236 0"/>
   </joint>
-  <link name="camera_link">
-    <visual>
-      <origin xyz="0 0 0" rpy="0 0 0"/>
-      <geometry><box size="0.010 0.022 0.011"/></geometry>
-      <material name="cam_housing"/>
-    </visual>
-    <visual>
-      <origin xyz="0.0055 0 0" rpy="0 1.570796 0"/>
-      <geometry><cylinder radius="0.0042" length="0.004"/></geometry>
-      <material name="pcb_blue"/>
-    </visual>
-  </link>
+  <link name="camera_link"/>
 
   <joint name="camera_rgb_joint" type="fixed">
     <parent link="camera_link"/>

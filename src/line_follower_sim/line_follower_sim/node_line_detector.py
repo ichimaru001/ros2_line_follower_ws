@@ -19,6 +19,7 @@ Responsibilities:
        - /line/debug_image     (sensor_msgs/msg/Image) with Bird's-Eye View PIP HUD
 """
 
+from collections import deque
 import math
 import time
 
@@ -28,11 +29,45 @@ import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
+from rcl_interfaces.msg import SetParametersResult
 from geometry_msgs.msg import Point, Vector3
 from sensor_msgs.msg import Image
-from std_msgs.msg import Bool, ColorRGBA, Float32, String
+from std_msgs.msg import Bool, ColorRGBA, Float32, Float32MultiArray, String
 from visualization_msgs.msg import Marker, MarkerArray
 from cv_bridge import CvBridge, CvBridgeError
+
+
+def segment_black_shadow_invariant(
+    blurred: np.ndarray,
+    hsv: np.ndarray,
+    max_sat: int = 85,
+    abs_v_max: int = 150,
+    bh_thresh: int = 22,
+    rel_ratio: float = 0.68,
+) -> np.ndarray:
+    """
+    Segment black tape on bright white floors robustly across cast shadows and glare.
+    Combines morphological Black-Hat stripe contrast (immune to step shadow edges) with
+    local-luminance ratio and low-saturation filtering.
+    """
+    h, w = blurred.shape[:2]
+    gray = cv2.cvtColor(blurred, cv2.COLOR_BGR2GRAY)
+    sw, sh = max(24, w // 8), max(18, h // 8)
+    gray_small = cv2.resize(gray, (sw, sh), interpolation=cv2.INTER_AREA)
+
+    bh_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (27, 17))
+    bh_small = cv2.morphologyEx(gray_small, cv2.MORPH_BLACKHAT, bh_kernel)
+    bh_full = cv2.resize(bh_small, (w, h), interpolation=cv2.INTER_LINEAR)
+
+    bg_small = cv2.GaussianBlur(gray_small, (25, 25), 0)
+    bg_full = cv2.resize(bg_small, (w, h), interpolation=cv2.INTER_LINEAR)
+
+    sat_ok = hsv[:, :, 1] <= int(max_sat)
+    v_ok = hsv[:, :, 2] <= int(abs_v_max)
+    rel_dark = gray.astype(np.float32) <= (float(rel_ratio) * np.maximum(bg_full.astype(np.float32), 1.0))
+    adaptive_hit = (bh_full >= int(bh_thresh)) & rel_dark & sat_ok & v_ok
+    pitch_black = (hsv[:, :, 2] <= 35) & sat_ok
+    return np.where(adaptive_hit | pitch_black, 255, 0).astype(np.uint8)
 
 
 class LineDetectorNode(Node):
@@ -59,6 +94,7 @@ class LineDetectorNode(Node):
         self.declare_parameter('min_line_pixels', 400.0)
         self.declare_parameter('publish_debug_image', True)
         self.declare_parameter('enable_rviz_markers', True)
+        self.declare_parameter('enable_hud_sparkline', True)
 
         # Sliding-Window Contour Locking & Intersection Rejection
         self.declare_parameter('tracking_mode', 'sliding_window')
@@ -118,6 +154,8 @@ class LineDetectorNode(Node):
         self._H_ipm = None
         self._bev_w = 360
         self._bev_h = 300
+        self.cte_history = deque(maxlen=90)
+        self.ir_channels_latest = []
 
         camera_topic = self.get_parameter('camera_topic').get_parameter_value().string_value
         sensor_qos = QoSProfile(
@@ -132,6 +170,7 @@ class LineDetectorNode(Node):
             self.image_callback,
             sensor_qos
         )
+        self.create_subscription(Float32MultiArray, '/ir_bar/channels', self.ir_channels_callback, 10)
 
         self.pub_error = self.create_publisher(Float32, '/line/error', 10)
         self.pub_pose_error = self.create_publisher(Vector3, '/line/pose_error', 10)
@@ -143,12 +182,35 @@ class LineDetectorNode(Node):
         self.pub_bev_markers = self.create_publisher(MarkerArray, '/line/bev_markers', 10)
         self.pub_debug = self.create_publisher(Image, '/line/debug_image', 10)
 
+        self.add_on_set_parameters_callback(self._on_params_changed)
+
         self.get_logger().info(
             f'LineDetectorNode started. Subscribed to {camera_topic} | '
             f'Preset: {self.get_parameter("color_preset").value} | '
             f'IPM: {self.get_parameter("ipm_enabled").value} | '
             f'Mode: {self.get_parameter("tracking_mode").value}'
         )
+
+    def ir_channels_callback(self, msg: Float32MultiArray):
+        self.ir_channels_latest = list(msg.data)
+
+    def _on_params_changed(self, params):
+        geom_keys = {
+            'camera_x_m', 'camera_height_m', 'camera_pitch_rad', 'camera_hfov_rad',
+            'bev_x_min_m', 'bev_x_max_m', 'bev_half_width_m', 'bev_px_per_m',
+        }
+        for p in params:
+            if p.name == 'color_preset':
+                val = str(p.value).strip().lower()
+                if val not in ('yellow', 'black', 'custom'):
+                    return SetParametersResult(successful=False, reason=f'Unsupported color_preset: {val}')
+            elif p.name == 'num_slices' and int(p.value) < 3:
+                return SetParametersResult(successful=False, reason='num_slices must be >= 3')
+            elif p.name == 'black_rel_dark_ratio' and not (0.1 <= float(p.value) <= 1.0):
+                return SetParametersResult(successful=False, reason='black_rel_dark_ratio must be in [0.1, 1.0]')
+            if p.name in geom_keys:
+                self._ipm_cache_key = None
+        return SetParametersResult(successful=True)
 
     def get_active_hsv_bounds(self):
         """Return (lower_np, upper_np, preset_name) based on current parameters."""
@@ -164,39 +226,18 @@ class LineDetectorNode(Node):
     def _segment_black_shadow_invariant(
         self, blurred: np.ndarray, hsv: np.ndarray, lower_hsv: np.ndarray, upper_hsv: np.ndarray
     ):
-        """
-        Segment black tape on bright white floors robustly across cast shadows and overhead glare.
-        Combines morphological Black-Hat ridge contrast (immune to step shadow edges) with
-        local-luminance ratio and low-saturation filtering.
-        """
-        base_mask = cv2.inRange(hsv, lower_hsv, upper_hsv)
+        """Delegate to segment_black_shadow_invariant() when enabled, else raw HSV mask."""
         if not bool(self.get_parameter('black_shadow_invariant').value):
-            return base_mask, False
+            return cv2.inRange(hsv, lower_hsv, upper_hsv), False
 
-        h, w = blurred.shape[:2]
-        max_sat = int(self.get_parameter('black_max_sat').value)
-        abs_v_max = int(self.get_parameter('black_abs_v_max').value)
-        bh_thresh = int(self.get_parameter('black_blackhat_thresh').value)
-        rel_ratio = float(self.get_parameter('black_rel_dark_ratio').value)
-
-        gray = cv2.cvtColor(blurred, cv2.COLOR_BGR2GRAY)
-        sw, sh = max(24, w // 8), max(18, h // 8)
-        gray_small = cv2.resize(gray, (sw, sh), interpolation=cv2.INTER_AREA)
-
-        bh_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (27, 17))
-        bh_small = cv2.morphologyEx(gray_small, cv2.MORPH_BLACKHAT, bh_kernel)
-        bh_full = cv2.resize(bh_small, (w, h), interpolation=cv2.INTER_LINEAR)
-
-        bg_small = cv2.GaussianBlur(gray_small, (25, 25), 0)
-        bg_full = cv2.resize(bg_small, (w, h), interpolation=cv2.INTER_LINEAR)
-
-        sat_ok = hsv[:, :, 1] <= max_sat
-        v_ok = hsv[:, :, 2] <= abs_v_max
-        rel_dark = gray.astype(np.float32) <= (rel_ratio * np.maximum(bg_full.astype(np.float32), 1.0))
-        adaptive_hit = (bh_full >= bh_thresh) & rel_dark & sat_ok & v_ok
-        pitch_black = (hsv[:, :, 2] <= 35) & sat_ok
-
-        mask = np.where(adaptive_hit | pitch_black, 255, 0).astype(np.uint8)
+        mask = segment_black_shadow_invariant(
+            blurred=blurred,
+            hsv=hsv,
+            max_sat=int(self.get_parameter('black_max_sat').value),
+            abs_v_max=int(self.get_parameter('black_abs_v_max').value),
+            bh_thresh=int(self.get_parameter('black_blackhat_thresh').value),
+            rel_ratio=float(self.get_parameter('black_rel_dark_ratio').value),
+        )
         return mask, True
 
     def _project_ground_to_pixel(self, X_m: float, Y_m: float, img_w: int, img_h: int):
@@ -816,6 +857,7 @@ class LineDetectorNode(Node):
         self.pub_intersection.publish(inter_msg)
         self.pub_marker.publish(marker_msg)
         if detected_msg.data:
+            self.cte_history.append(float(pose_err_msg.x))
             self.pub_error.publish(error_msg)
             self.pub_pose_error.publish(pose_err_msg)
             self.pub_lookahead.publish(look_msg)
@@ -1054,6 +1096,35 @@ class LineDetectorNode(Node):
             hud, sub_txt, (12, 48),
             cv2.FONT_HERSHEY_SIMPLEX, 0.48, (230, 230, 230), 1
         )
+
+        # Compact CTE Sparkline + 8-CH IR LED strip overlay (bottom-left)
+        if bool(self.get_parameter('enable_hud_sparkline').value):
+            sp_w, sp_h = 158, 64
+            x0, y0 = 8, h - sp_h - 8
+            panel = hud[y0:y0 + sp_h, x0:x0 + sp_w].copy()
+            panel[:] = (22, 22, 26)
+            cv2.rectangle(panel, (0, 0), (sp_w - 1, sp_h - 1), (0, 220, 255), 1)
+            cv2.line(panel, (4, 24), (sp_w - 4, 24), (80, 80, 90), 1)
+            cv2.putText(panel, 'CTE(m)', (5, 11), cv2.FONT_HERSHEY_SIMPLEX, 0.33, (200, 220, 255), 1)
+
+            if len(self.cte_history) >= 2:
+                pts = []
+                n_hist = len(self.cte_history)
+                for i, cte_val in enumerate(self.cte_history):
+                    px = 4 + int((sp_w - 8) * (i / max(1, n_hist - 1)))
+                    py = int(np.clip(24 - (cte_val / 0.15) * 14, 10, 38))
+                    pts.append([px, py])
+                cv2.polylines(panel, [np.array(pts, dtype=np.int32)], False, (60, 255, 110), 1)
+
+            if self.ir_channels_latest:
+                cv2.putText(panel, 'IR:', (5, 55), cv2.FONT_HERSHEY_SIMPLEX, 0.33, (200, 200, 200), 1)
+                n_ir = len(self.ir_channels_latest)
+                for idx, val in enumerate(self.ir_channels_latest):
+                    cx = 30 + idx * max(12, int(118 / max(1, n_ir)))
+                    col = (40, 245, 70) if val >= 0.52 else (70, 70, 80)
+                    cv2.circle(panel, (cx, 52), 4, col, -1)
+
+            hud[y0:y0 + sp_h, x0:x0 + sp_w] = panel
         return hud
 
 

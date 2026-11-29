@@ -33,7 +33,7 @@ setup(
     zip_safe=True,
     maintainer='Group 1 Robotics',
     maintainer_email='ichi@robotics.edu',
-    description='ROS 2 Line Follower Simulation with TurtleBot3 Burger / Waffle Pi, OpenCV, PID, and LiDAR Obstacle Avoidance',
+    description='ROS 2 Line Follower Simulation with Custom Fusion 360 Robot, BEV Vision, 8-CH Virtual IR, Stanley/PID Control, and LiDAR Obstacle Avoidance',
     license='Apache-2.0',
     tests_require=['pytest'],
     entry_points={

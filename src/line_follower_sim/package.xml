@@ -4,9 +4,9 @@
   <name>line_follower_sim</name>
   <version>1.0.0</version>
   <description>
-    Autonomous ROS 2 Line Follower Simulation using TurtleBot3 Waffle Pi,
-    OpenCV HSV Centroid Perception, Dynamic Adaptive Speed PID Control,
-    Lost-Line Recovery State Machine, and LiDAR Obstacle Avoidance.
+    Autonomous ROS 2 Line Follower Simulation supporting custom Fusion 360 CAD models,
+    TurtleBot3 Burger/Waffle Pi, BEV IPM + Shadow-Invariant BLACK+SI vision, virtual 8-CH IR sensing,
+    Stanley/Pure Pursuit/PID/IR-PID control, dynamic yielding, and LiDAR contour obstacle bypass.
   </description>
   <maintainer email="ichi@robotics.edu">Group 1 Robotics</maintainer>
   <license>Apache-2.0</license>
@@ -24,6 +24,7 @@
   <exec_depend>python3-opencv</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python3-matplotlib</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

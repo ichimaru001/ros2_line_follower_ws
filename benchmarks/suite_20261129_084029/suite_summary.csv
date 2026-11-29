@@ -1,0 +1,2 @@
+track,controller,status,laps,duration_sec,distance_m,avg_speed_mps,rmse_error,mae_error,max_error,detected_pct,intersection_locks,coasts,searches,avoidances,station_stops,yields,csv_file
+track5,stanley,PASS,1,151.79,29.59,0.195,0.0483,0.0271,0.5783,100.0,17,0,0,0,0,0,benchmark_track5_stanley_20261129_084030.csv

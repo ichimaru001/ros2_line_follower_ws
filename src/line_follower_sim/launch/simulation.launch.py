@@ -42,7 +42,23 @@ def _launch_world_and_spawn(context, *args, **kwargs):
 
     # 1. Select World File
     is_dynamic_track = False
-    if track_choice in ('track8', 'track8_white_arena', 'white', 'black', '8'):
+    obs_params = {'use_sim_time': use_sim_time}
+    if track_choice in ('track9', 'track9_white_competition', 'competition', 'finals', '9'):
+        world_file = os.path.join(pkg_share, 'worlds', 'track9_white_competition.world')
+        is_dynamic_track = True
+        obs_params.update({
+            'patrol_x': 1.05,
+            'patrol_y_min': 1.18,
+            'patrol_y_max': 2.22,
+            'patrol_speed': 0.22,
+            'dwell_sec': 0.60,
+            'wait_for_robot_trigger': True,
+            'trigger_x': 1.75,
+            'trigger_y': 1.70,
+            'trigger_radius': 0.35,
+            'trigger_reset_dist': 1.40,
+        })
+    elif track_choice in ('track8', 'track8_white_arena', 'white', 'black', '8'):
         world_file = os.path.join(pkg_share, 'worlds', 'track8_white_arena.world')
     elif track_choice in ('track7', 'track7_dynamic_obstacles', 'dynamic', 'obstacles', '7'):
         world_file = os.path.join(pkg_share, 'worlds', 'track7_dynamic_obstacles.world')
@@ -113,6 +129,8 @@ def _launch_world_and_spawn(context, *args, **kwargs):
         arguments=[
             '-entity', entity_name,
             '-file', sdf_path,
+            '-timeout', '120.0',
+            '-unpause',
             '-x', x_pose,
             '-y', y_pose,
             '-z', '0.01',
@@ -135,7 +153,7 @@ def _launch_world_and_spawn(context, *args, **kwargs):
                 executable='node_moving_obstacle',
                 name='node_moving_obstacle',
                 output='screen',
-                parameters=[{'use_sim_time': use_sim_time}],
+                parameters=[obs_params],
             )
         )
 
@@ -149,6 +167,7 @@ def generate_launch_description():
 
     env_actions = [
         SetEnvironmentVariable('GAZEBO_MODEL_DATABASE_URI', ''),
+        SetEnvironmentVariable('ALSOFT_DRIVERS', 'null'),
         AppendEnvironmentVariable('GAZEBO_MODEL_PATH', models_dir),
         AppendEnvironmentVariable('GAZEBO_MODEL_PATH', user_models),
         AppendEnvironmentVariable('GAZEBO_MODEL_PATH', '/usr/share/gazebo-11/models'),
@@ -173,7 +192,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'track',
             default_value='track1',
-            description='Track world: "track1" .. "track8" (track8 = black-on-white arena)',
+            description='Track world: "track1" .. "track9" (track8/9 = black-on-white arena)',
         ),
         DeclareLaunchArgument(
             'gui',

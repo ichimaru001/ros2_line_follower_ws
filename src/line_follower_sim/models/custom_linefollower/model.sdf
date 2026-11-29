@@ -117,23 +117,34 @@
         </material>
       </visual>
 
-      <!-- Low-Profile Sleek Sensor Mounting Brackets -->
-      <!-- Angled front camera arm from PCB/electronics bridge (x=0.088,z=0.016) to camera (x=0.110,z=0.033) -->
-      <visual name="camera_arm_visual">
-        <pose>0.098 0.0 0.023 0 0.65 0</pose>
-        <geometry><box><size>0.008 0.016 0.024</size></box></geometry>
+      <!-- Visual 7: Fusion 360 Low-Profile Arched Bridge + Stepped LDS LiDAR Module -->
+      <visual name="lidar_module_visual">
+        <pose>0 0 0 0 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://custom_linefollower/meshes/LiDAR_360_Module_1.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
         <material>
-          <ambient>0.12 0.14 0.18 1.0</ambient>
-          <diffuse>0.20 0.22 0.26 1.0</diffuse>
+          <ambient>0.14 0.15 0.18 1.0</ambient>
+          <diffuse>0.24 0.26 0.30 1.0</diffuse>
+          <specular>0.35 0.35 0.35 1.0</specular>
         </material>
       </visual>
-      <!-- Low-profile LiDAR mounting collar flush on Electronics & Battery top (z_base=0.0164..0.040) -->
-      <visual name="lidar_pedestal_visual">
-        <pose>0.0 0.0 0.028 0 0 0</pose>
-        <geometry><cylinder><radius>0.019</radius><length>0.024</length></cylinder></geometry>
+      <!-- Visual 8: Fusion 360 Swept Front Camera Mount + Tilted Pod & Lens -->
+      <visual name="camera_module_visual">
+        <pose>0 0 0 0 0 0</pose>
+        <geometry>
+          <mesh>
+            <uri>model://custom_linefollower/meshes/Front_Camera_Module_1.stl</uri>
+            <scale>0.001 0.001 0.001</scale>
+          </mesh>
+        </geometry>
         <material>
-          <ambient>0.12 0.13 0.16 1.0</ambient>
-          <diffuse>0.20 0.22 0.26 1.0</diffuse>
+          <ambient>0.12 0.14 0.18 1.0</ambient>
+          <diffuse>0.22 0.25 0.30 1.0</diffuse>
+          <specular>0.35 0.35 0.35 1.0</specular>
         </material>
       </visual>
     </link>
@@ -280,31 +291,6 @@
       <collision name="lidar_sensor_collision">
         <geometry><cylinder><radius>0.026</radius><length>0.014</length></cylinder></geometry>
       </collision>
-      <visual name="lidar_base_ring_visual">
-        <pose>0 0 -0.004 0 0 0</pose>
-        <geometry><cylinder><radius>0.026</radius><length>0.006</length></cylinder></geometry>
-        <material>
-          <ambient>0.16 0.17 0.20 1.0</ambient>
-          <diffuse>0.26 0.28 0.32 1.0</diffuse>
-        </material>
-      </visual>
-      <visual name="lidar_optic_band_visual">
-        <pose>0 0 0.001 0 0 0</pose>
-        <geometry><cylinder><radius>0.0235</radius><length>0.006</length></cylinder></geometry>
-        <material>
-          <ambient>0.05 0.05 0.07 1.0</ambient>
-          <diffuse>0.10 0.10 0.12 1.0</diffuse>
-          <specular>0.6 0.6 0.6 1.0</specular>
-        </material>
-      </visual>
-      <visual name="lidar_top_cap_visual">
-        <pose>0 0 0.0055 0 0 0</pose>
-        <geometry><cylinder><radius>0.025</radius><length>0.004</length></cylinder></geometry>
-        <material>
-          <ambient>0.14 0.22 0.38 1.0</ambient>
-          <diffuse>0.20 0.34 0.58 1.0</diffuse>
-        </material>
-      </visual>
       <sensor name="hls_lfcd_lds" type="ray">
         <always_on>true</always_on>
         <visualize>false</visualize>
@@ -337,7 +323,7 @@
       </sensor>
     </link>
 
-    <!-- Low-Profile Tilted Front Camera Pod Above Sensor Bar (X=0.125m, Z=0.050m, Pitch=0.5236 rad, Top=0.0555m) -->
+    <!-- Low-Profile Tilted Front Camera Frame Above Sensor Bar (X=0.125m, Z=0.050m, Pitch=0.5236 rad; visual rendered by Front_Camera_Module_1.stl) -->
     <link name="camera_link">
       <pose>0.125 0.0 0.050 0 0.5236 0</pose>
       <inertial>
@@ -347,22 +333,6 @@
           <iyy>0.0001</iyy><iyz>0</iyz><izz>0.0001</izz>
         </inertia>
       </inertial>
-      <visual name="camera_housing_visual">
-        <geometry><box><size>0.010 0.022 0.011</size></box></geometry>
-        <material>
-          <ambient>0.12 0.14 0.18 1.0</ambient>
-          <diffuse>0.20 0.22 0.28 1.0</diffuse>
-        </material>
-      </visual>
-      <visual name="camera_lens_visual">
-        <pose>0.0055 0 0 0 1.570796 0</pose>
-        <geometry><cylinder><radius>0.0042</radius><length>0.004</length></cylinder></geometry>
-        <material>
-          <ambient>0.05 0.15 0.35 1.0</ambient>
-          <diffuse>0.10 0.30 0.65 1.0</diffuse>
-          <specular>0.7 0.7 0.7 1.0</specular>
-        </material>
-      </visual>
     </link>
 
     <link name="camera_rgb_optical_frame">

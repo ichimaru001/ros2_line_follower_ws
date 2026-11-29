@@ -28,6 +28,8 @@ sudo apt-get install -y \
   python3-opencv \
   python3-numpy \
   python3-yaml \
+  python3-matplotlib \
+  python3-pytest \
   ros-humble-desktop \
   ros-humble-cv-bridge \
   ros-humble-vision-opencv \
