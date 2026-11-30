@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """
-All-in-One Launch File: Gazebo World + Robot (Burger or Waffle Pi) + Line Detector + PID Controller + RViz2
+All-in-One Launch File: Gazebo World + Robot (Custom Fusion 360, Burger, or Waffle Pi) +
+Line Detector + Virtual 8-CH IR Array + Motion Controller + Benchmark Logger + RViz2
 
 Usage Examples:
-  # Run complete system with Burger on Track 1 (default):
-  ros2 launch line_follower_sim full_demo.launch.py
+  # Run Track 10 Championship Gauntlet with custom Fusion 360 robot:
+  ros2 launch line_follower_sim full_demo.launch.py model:=custom track:=track10
 
-  # Run complete system with Burger on Track 2 (competition circuit):
-  ros2 launch line_follower_sim full_demo.launch.py track:=track2
+  # Run Track 9 Competition Finals with custom Fusion 360 robot:
+  ros2 launch line_follower_sim full_demo.launch.py model:=custom track:=track9
 
-  # Run complete system with Waffle Pi on Track 1:
+  # Run Track 1 baseline with Burger (default) or Waffle Pi:
+  ros2 launch line_follower_sim full_demo.launch.py model:=burger track:=track1
   ros2 launch line_follower_sim full_demo.launch.py model:=waffle_pi track:=track1
 """
 
@@ -63,7 +65,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'track',
             default_value='track1',
-            description='Track world to load: "track1" .. "track9"',
+            description='Track world to load: "track1" .. "track10"',
         ),
         DeclareLaunchArgument(
             'color_preset',

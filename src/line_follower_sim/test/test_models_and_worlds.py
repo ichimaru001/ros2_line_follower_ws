@@ -9,7 +9,7 @@ from line_follower_sim.benchmark_suite import generate_report
 def test_all_worlds_sdfs_and_urdfs_parse_cleanly():
     pkg_share = get_package_share_directory('line_follower_sim')
 
-    expected_worlds = [f'track{i}' for i in range(1, 10)]
+    expected_worlds = [f'track{i}' for i in range(1, 11)]
     world_files = sorted(os.listdir(os.path.join(pkg_share, 'worlds')))
     for prefix in expected_worlds:
         matches = [w for w in world_files if w.startswith(prefix + '_') and w.endswith('.world')]

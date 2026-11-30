@@ -27,7 +27,7 @@ class MovingObstacleNode(Node):
         self.declare_parameter('patrol_speed', 0.24)
         self.declare_parameter('dwell_sec', 0.40)
 
-        # Optional synchronized crossing trigger (used on track9 to guarantee YIELDING test)
+        # Optional synchronized crossing trigger (used on track9/track10 to guarantee YIELDING test)
         self.declare_parameter('wait_for_robot_trigger', False)
         self.declare_parameter('trigger_x', 1.75)
         self.declare_parameter('trigger_y', 1.70)

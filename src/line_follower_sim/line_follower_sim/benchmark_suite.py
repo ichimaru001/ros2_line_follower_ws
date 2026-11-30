@@ -3,16 +3,16 @@
 Automated Headless Multi-Track & Multi-Controller Benchmark Suite.
 
 Runs Gazebo Classic headless (`gui:=false`, `use_rviz:=false`) across any subset of
-tracks (track1..track7) and controllers (stanley, pure_pursuit, pid), monitors CSV
+tracks (track1..track10) and controllers (stanley, pure_pursuit, pid, ir_pid), monitors CSV
 lap completions written by node_benchmark_logger, tears down cleanly, and generates:
   - suite_summary.csv
   - suite_report.md
   - benchmark_comparison.png (RMSE & Avg Speed comparison chart)
 
 Usage Examples:
-  ros2 run line_follower_sim benchmark_suite --tracks track1 track2 --laps 1
-  ros2 run line_follower_sim benchmark_suite --tracks track3 track6 --controllers stanley pure_pursuit --laps 1
-  ros2 run line_follower_sim benchmark_suite --report-only ~/ros2_line_follower_ws/benchmarks/suite_20261125
+  ros2 run line_follower_sim benchmark_suite --model custom --tracks track8 --controllers stanley pure_pursuit pid ir_pid --laps 1
+  ros2 run line_follower_sim benchmark_suite --model custom --tracks track10 --controllers stanley --laps 1
+  ros2 run line_follower_sim benchmark_suite --report-only ~/ros2_line_follower_ws/benchmarks/suite_20261130_171258
 """
 
 import argparse
@@ -29,7 +29,7 @@ import time
 import yaml
 from ament_index_python.packages import get_package_share_directory
 
-DEFAULT_TRACKS = ['track1', 'track2', 'track3', 'track4', 'track5', 'track6', 'track7', 'track8', 'track9']
+DEFAULT_TRACKS = ['track1', 'track2', 'track3', 'track4', 'track5', 'track6', 'track7', 'track8', 'track9', 'track10']
 DEFAULT_CONTROLLERS = ['stanley']
 
 SUMMARY_HEADERS = [
@@ -394,7 +394,7 @@ def main(args=None):
     parser.add_argument('--model', default='burger', help='Robot model: burger, waffle_pi, or custom')
     parser.add_argument('--color-preset', default='auto', help='Color preset: auto, yellow, black, or custom')
     parser.add_argument('--laps', type=int, default=1, help='Target laps per benchmark run')
-    parser.add_argument('--timeout', type=float, default=190.0, help='Wall-clock timeout per run (sec)')
+    parser.add_argument('--timeout', type=float, default=320.0, help='Wall-clock timeout per run (sec)')
     parser.add_argument('--out-dir', default='', help='Output directory for suite artifacts')
     parser.add_argument('--no-plots', action='store_true', help='Skip matplotlib PNG generation')
     parser.add_argument('--report-only', default='', help='Rebuild report & plot from existing CSV directory')

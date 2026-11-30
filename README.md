@@ -1,6 +1,6 @@
 # ROS 2 Autonomous Line Follower Simulation (`line_follower_sim`)
 
-A modular **ROS 2 Humble** autonomous line-following simulation built in **Gazebo Classic 11** and **RViz2**, featuring a **custom Autodesk Fusion 360 differential-drive robot** (`custom_linefollower`, alongside `turtlebot3_burger` and `turtlebot3_waffle_pi`), **Bird's-Eye View (BEV) Inverse Perspective Mapping**, **Shadow-Invariant Black-Hat (`BLACK+SI`)** perception, an **8-Channel Virtual IR Reflectance Array**, a **9-State Autonomy Machine**, **Dynamic Moving-Obstacle Yielding**, **Adaptive Contour-Following LiDAR Bypass**, **9 Progressive Tracks (`track1`–`track9`)**, and an **Automated Multi-Metric Benchmark Suite**.
+A modular **ROS 2 Humble** autonomous line-following simulation built in **Gazebo Classic 11** and **RViz2**, featuring a **custom Autodesk Fusion 360 differential-drive robot** (`custom_linefollower`, alongside `turtlebot3_burger` and `turtlebot3_waffle_pi`), **Bird's-Eye View (BEV) Inverse Perspective Mapping**, **Shadow-Invariant Black-Hat (`BLACK+SI`)** perception, an **8-Channel Virtual IR Reflectance Array**, a **9-State Autonomy Machine**, **Dynamic Moving-Obstacle Yielding**, **Adaptive Contour-Following LiDAR Bypass**, **10 Progressive Tracks (`track1`–`track10`)**, and an **Automated Multi-Metric Benchmark Suite**.
 
 ---
 
@@ -11,9 +11,9 @@ A modular **ROS 2 Humble** autonomous line-following simulation built in **Gazeb
 │                                 GAZEBO CLASSIC 11 SIMULATION WORLD                              │
 │                                                                                                 │
 │  • Tracks 1–7 (Yellow on Asphalt): Simple oval -> Extreme chicanes -> Labyrinth -> Junctions    │
-│  • Tracks 8–9 (Black on White)   : S-chicane, dark gantry shadow, spotlight glare, dashed arc   │
+│  • Tracks 8–10 (Black on White)  : Shadow gantries, glare spots, Y-fork, X-crossing, obstacles  │
 │  • Robot Models                  : custom_linefollower (11 Fusion STLs), burger, waffle_pi      │
-│  • Obstacles                     : Static U-barriers & synchronized moving block (Tracks 7 & 9) │
+│  • Obstacles                     : Static U-barriers & synchronized moving block (Tracks 7/9/10)│
 └───────┬───────────────────────────┬───────────────────────────┬─────────────────────────────▲───┘
         │ /camera/image_raw (30 Hz) │ /ir_bar/image_raw (30 Hz) │ /scan (360° LiDAR, 8 Hz)    │ /cmd_vel
         ▼                           ▼                           │ /odom (Diff-Drive Odometry) │ (Twist)
@@ -55,7 +55,7 @@ Pass `model:=custom`, `model:=burger` (default), or `model:=waffle_pi` to any la
 
 ---
 
-## 3. Progressive 9-Track Arena Suite (`track1`–`track9`)
+## 3. Progressive 10-Track Arena Suite (`track1`–`track10`)
 
 | Track Argument | World File | Surface / Line | Course Challenges & Verification Target |
 | :--- | :--- | :--- | :--- |
@@ -68,6 +68,7 @@ Pass `model:=custom`, `model:=burger` (default), or `model:=waffle_pi` to any la
 | `track7` | `track7_dynamic_obstacles.world` | Yellow on asphalt | Static U-barriers + moving obstacle bypass (`AVOIDING`) |
 | `track8` | `track8_white_arena.world` | Black on white | S-chicane, dark gantry shadow & spotlight glare (`BLACK+SI`) |
 | `track9` | `track9_white_competition.world` | Black on white | Unified finals: gantry shadow + glare + curved dashed gap + static box + synchronized crossing purple block |
+| `track10` | `track10_gauntlet.world` | Black on white + Color Markers | **6-Intersection Championship Gauntlet (`41.8 m`)**: 6x `90°` crossings (`12` passes), 2 shadow gantries, 2 glare spots, right & left static LiDAR bypasses, `GREEN_LEFT` Y-fork, curved dashed-tape gap, synchronized moving block (`YIELDING`), and `RED_STOP` (`3.0 s`) |
 
 ---
 
@@ -89,7 +90,7 @@ Pass `model:=custom`, `model:=burger` (default), or `model:=waffle_pi` to any la
         │   ├── params.yaml                       # Master parameters (HSV/BLACK+SI, BEV, IR bar, controllers, LiDAR)
         │   └── line_follower.rviz                # RViz2 Dual HUD + 3D markers layout
         ├── launch/
-        │   ├── simulation.launch.py              # Gazebo + robot_state_publisher + spawn (-unpause, -timeout 120) + mover
+        │   ├── simulation.launch.py              # Gazebo (127.0.0.1 loopback, clean paths, paused spawn sync) + mover
         │   ├── line_follower.launch.py           # Detector + 8-CH IR bar + Controller + Benchmark Logger + RViz2
         │   └── full_demo.launch.py               # All-in-one launcher (model, track, color_preset, gui, use_rviz)
         ├── line_follower_sim/
@@ -109,7 +110,7 @@ Pass `model:=custom`, `model:=burger` (default), or `model:=waffle_pi` to any la
         │   ├── turtlebot3_burger_tilted.urdf
         │   └── turtlebot3_waffle_pi_tilted.urdf
         ├── worlds/
-        │   └── track1_simple.world .. track9_white_competition.world
+        │   └── track1_simple.world .. track10_gauntlet.world
         └── test/
             ├── test_models_and_worlds.py
             └── test_perception_and_control.py
@@ -133,7 +134,7 @@ colcon build --symlink-install
 source install/setup.bash
 ```
 
-> **WSLg Note:** `launch/simulation.launch.py` sets `ALSOFT_DRIVERS=null` automatically so Gazebo Classic does not crash when audio devices are unavailable under WSLg.
+> **WSLg / Gazebo GUI Note:** `launch/simulation.launch.py` automatically configures `ALSOFT_DRIVERS=null`, forces `GAZEBO_IP`/`GAZEBO_HOSTNAME=127.0.0.1` on an isolated master port, uses a clean `GAZEBO_MODEL_PATH`, and launches `gzserver --pause` before spawning with a `3.0 s` sync delay + `-unpause` so `gzclient` never freezes or desyncs under WSLg.
 
 ---
 
@@ -142,6 +143,9 @@ source install/setup.bash
 ### Option A: Single-Command Full Demo (Recommended)
 ```bash
 source ~/ros2_line_follower_ws/install/setup.bash
+
+# Grand Championship Gauntlet: Custom Fusion 360 robot on Track 10 (every feature active)
+ros2 launch line_follower_sim full_demo.launch.py model:=custom track:=track10
 
 # Competition Finals: Fusion 360 custom robot on Track 9 (black line + shadow + gap + static + moving obstacle)
 ros2 launch line_follower_sim full_demo.launch.py model:=custom track:=track9
@@ -160,13 +164,13 @@ ros2 launch line_follower_sim full_demo.launch.py model:=burger track:=track5
 **Terminal 1 — Gazebo World & Robot Spawn:**
 ```bash
 source ~/ros2_line_follower_ws/install/setup.bash
-ros2 launch line_follower_sim simulation.launch.py model:=custom track:=track9
+ros2 launch line_follower_sim simulation.launch.py model:=custom track:=track10
 ```
 
 **Terminal 2 — Perception, Virtual IR Bar, Controller & RViz2 HUD:**
 ```bash
 source ~/ros2_line_follower_ws/install/setup.bash
-ros2 launch line_follower_sim line_follower.launch.py model:=custom track:=track9
+ros2 launch line_follower_sim line_follower.launch.py model:=custom track:=track10
 ```
 
 ---
@@ -191,6 +195,9 @@ ros2 run line_follower_sim benchmark_suite --model custom --tracks track8 --cont
 
 # Competition Finals (Track 9) Stanley vs 8-Channel IR PID
 ros2 run line_follower_sim benchmark_suite --model custom --tracks track9 --controllers stanley ir_pid --laps 1
+
+# Track 10 Six-Intersection Championship Gauntlet (uses default 320 s timeout)
+ros2 run line_follower_sim benchmark_suite --model custom --tracks track10 --controllers stanley --laps 1
 ```
 
 ### Verified Benchmark Highlights (`custom_linefollower` / `1` Lap)
@@ -202,6 +209,9 @@ ros2 run line_follower_sim benchmark_suite --model custom --tracks track9 --cont
 | `track8` | `ir_pid` | PASS | 47.73 | 9.31 | 0.195 | 0.1102 | 100.0 | Fastest lap via 8-CH IR bar |
 | `track8` | `pid` | PASS | 49.87 | 9.54 | 0.191 | 0.1714 | 94.2 | 3 coasts, 1 search on tight bends |
 | `track9` | `stanley` (Final Fusion STL) | PASS | 71.02 | 10.56 | 0.149 | **0.0553** | 100.0 | Shadow + glare + dashed gap + 1 avoid + 1 dynamic yield |
+| `track10` | `stanley` (Final Fusion STL) | PASS | 278.54 | 41.76 | 0.150 | **0.0711** | 100.0 | 6-Intersection Gauntlet (`suite_20261130_171258`): `16` locks, `2` avoids, `1` stop, `1` yield, `0` searches |
+
+> **Live GUI Track 10 Verification:** Recorded live in Gazebo GUI + RViz2 ([`benchmarks/benchmark_track10_20261130_171935.csv`](benchmarks/benchmark_track10_20261130_171935.csv)): Lap 1 completed in `285.66 s` over `41.85 m` (`v_avg = 0.146 m/s`, `RMSE = 0.0684 norm`, `Det = 100.0%`, `13` locks, `2` avoids, `1` stop, `1` yield, `0` searches).
 
 ---
 

@@ -1,40 +1,45 @@
 #!/usr/bin/env python3
 """
-Launch File: Gazebo Simulation Environment + Line Follower Robot (Burger or Waffle Pi)
+Launch File: Gazebo Simulation Environment + Line Follower Robot (Burger, Waffle Pi, or Custom Fusion 360)
 
 Usage Examples:
-  # Launch with TurtleBot3 Burger (default, round model):
   ros2 launch line_follower_sim simulation.launch.py track:=track1
-
-  # Launch with TurtleBot3 Burger on Track 2 (competition circuit):
-  ros2 launch line_follower_sim simulation.launch.py track:=track2
-
-  # Launch with TurtleBot3 Waffle Pi (wide model):
-  ros2 launch line_follower_sim simulation.launch.py model:=waffle_pi track:=track1
+  ros2 launch line_follower_sim simulation.launch.py model:=custom track:=track10
 """
 
 import os
+import socket
 from ament_index_python.packages import get_package_share_directory, PackageNotFoundError
 from launch import LaunchDescription
 from launch.actions import (
-    AppendEnvironmentVariable,
     DeclareLaunchArgument,
-    IncludeLaunchDescription,
+    ExecuteProcess,
     OpaqueFunction,
     SetEnvironmentVariable,
+    Shutdown,
+    TimerAction,
 )
 from launch.conditions import IfCondition
-from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
+def _pick_gazebo_master_port(preferred: int = 11345) -> int:
+    """Use standard 11345 if free; otherwise pick an ephemeral localhost port to avoid stale gzserver collisions."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        if probe.connect_ex(('127.0.0.1', preferred)) != 0:
+            return preferred
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as eph:
+        eph.bind(('127.0.0.1', 0))
+        return int(eph.getsockname()[1])
+
+
 def _launch_world_and_spawn(context, *args, **kwargs):
     pkg_share = get_package_share_directory('line_follower_sim')
-    pkg_gazebo_ros = get_package_share_directory('gazebo_ros')
 
     track_choice = LaunchConfiguration('track').perform(context).strip().lower()
     model_choice = LaunchConfiguration('model').perform(context).strip().lower()
+    gui_enabled = LaunchConfiguration('gui').perform(context).strip().lower() == 'true'
     use_sim_time = LaunchConfiguration('use_sim_time').perform(context).lower() == 'true'
     x_pose = LaunchConfiguration('x_pose').perform(context)
     y_pose = LaunchConfiguration('y_pose').perform(context)
@@ -43,7 +48,22 @@ def _launch_world_and_spawn(context, *args, **kwargs):
     # 1. Select World File
     is_dynamic_track = False
     obs_params = {'use_sim_time': use_sim_time}
-    if track_choice in ('track9', 'track9_white_competition', 'competition', 'finals', '9'):
+    if track_choice in ('track10', 'track10_gauntlet', 'gauntlet', 'championship', '10'):
+        world_file = os.path.join(pkg_share, 'worlds', 'track10_gauntlet.world')
+        is_dynamic_track = True
+        obs_params.update({
+            'patrol_x': -0.45,
+            'patrol_y_min': 0.65,
+            'patrol_y_max': 1.58,
+            'patrol_speed': 0.22,
+            'dwell_sec': 0.60,
+            'wait_for_robot_trigger': True,
+            'trigger_x': 0.15,
+            'trigger_y': 1.10,
+            'trigger_radius': 0.35,
+            'trigger_reset_dist': 1.40,
+        })
+    elif track_choice in ('track9', 'track9_white_competition', 'competition', 'finals', '9'):
         world_file = os.path.join(pkg_share, 'worlds', 'track9_white_competition.world')
         is_dynamic_track = True
         obs_params.update({
@@ -95,21 +115,69 @@ def _launch_world_and_spawn(context, *args, **kwargs):
         robot_desc = urdf_file.read()
 
     sdf_path = os.path.join(pkg_share, 'models', sdf_model_dir, 'model.sdf')
+    params_yaml = os.path.join(pkg_share, 'config', 'params.yaml')
 
-    gzserver_cmd = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(pkg_gazebo_ros, 'launch', 'gzserver.launch.py')
-        ),
-        launch_arguments={'world': world_file, 'verbose': 'true'}.items(),
+    # Clean, non-polluted Gazebo paths (avoids gazebo_ros scanning 300+ unrelated /opt/ros/humble/share dirs
+    # on gzclient's Qt UI thread, preventing startup stalls and visual queue overflows)
+    model_paths = [
+        os.path.join(pkg_share, 'models'),
+        os.path.expanduser('~/.gazebo/models'),
+        '/usr/share/gazebo-11/models',
+    ]
+    try:
+        tb3_gazebo_share = get_package_share_directory('turtlebot3_gazebo')
+        model_paths.append(os.path.join(tb3_gazebo_share, 'models'))
+    except PackageNotFoundError:
+        pass
+    clean_model_path = os.pathsep.join(model_paths)
+    clean_plugin_path = '/opt/ros/humble/lib:/usr/lib/x86_64-linux-gnu/gazebo-11/plugins'
+    clean_resource_path = '/usr/share/gazebo-11:/opt/ros/humble/share/gazebo_ros'
+
+    gz_port = _pick_gazebo_master_port(11345)
+    gz_master_uri = os.environ.get('GAZEBO_MASTER_URI') or f'http://127.0.0.1:{gz_port}'
+    if gz_port != 11345 and 'GAZEBO_MASTER_URI' not in os.environ:
+        print(
+            f'[simulation.launch] Port 11345 is busy (stale Gazebo process?); '
+            f'isolating simulation on {gz_master_uri}'
+        )
+
+    gz_env = {
+        'GAZEBO_MODEL_DATABASE_URI': '',
+        'ALSOFT_DRIVERS': 'null',
+        'GAZEBO_MASTER_URI': gz_master_uri,
+        'GAZEBO_IP': '127.0.0.1',
+        'GAZEBO_HOSTNAME': '127.0.0.1',
+        'GAZEBO_MODEL_PATH': clean_model_path,
+        'GAZEBO_PLUGIN_PATH': clean_plugin_path,
+        'GAZEBO_RESOURCE_PATH': clean_resource_path,
+    }
+
+    gzserver_args = [
+        'gzserver',
+        world_file,
+        '--verbose',
+    ]
+    if gui_enabled:
+        gzserver_args.append('--pause')
+    gzserver_args.extend([
+        '-s', 'libgazebo_ros_init.so',
+        '-s', 'libgazebo_ros_factory.so',
+        '-s', 'libgazebo_ros_force_system.so',
+        '--ros-args', '--params-file', params_yaml, '--',
+    ])
+
+    gzserver_cmd = ExecuteProcess(
+        cmd=gzserver_args,
+        output='screen',
+        additional_env=gz_env,
+        on_exit=Shutdown(),
     )
 
-    gui_choice = LaunchConfiguration('gui')
-
-    gzclient_cmd = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(pkg_gazebo_ros, 'launch', 'gzclient.launch.py')
-        ),
-        condition=IfCondition(gui_choice),
+    gzclient_cmd = ExecuteProcess(
+        cmd=['gzclient', '--gui-client-plugin=libgazebo_ros_eol_gui.so', '--verbose'],
+        output='screen',
+        additional_env=gz_env,
+        condition=IfCondition(LaunchConfiguration('gui')),
     )
 
     robot_state_publisher_node = Node(
@@ -136,14 +204,27 @@ def _launch_world_and_spawn(context, *args, **kwargs):
             '-z', '0.01',
             '-Y', yaw_pose,
         ],
+        additional_env=gz_env,
         output='screen',
     )
 
+    # When GUI is enabled, let gzclient open & attach to the paused world FIRST,
+    # then spawn the robot and unpause so gzclient never drops initial model/visual state.
+    spawn_action = (
+        TimerAction(period=3.0, actions=[spawn_turtlebot_node])
+        if gui_enabled
+        else spawn_turtlebot_node
+    )
+
     actions = [
+        SetEnvironmentVariable('GAZEBO_MASTER_URI', gz_master_uri),
+        SetEnvironmentVariable('GAZEBO_IP', '127.0.0.1'),
+        SetEnvironmentVariable('GAZEBO_HOSTNAME', '127.0.0.1'),
+        SetEnvironmentVariable('GAZEBO_MODEL_PATH', clean_model_path),
         gzserver_cmd,
         gzclient_cmd,
         robot_state_publisher_node,
-        spawn_turtlebot_node,
+        spawn_action,
     ]
 
     if is_dynamic_track:
@@ -161,29 +242,9 @@ def _launch_world_and_spawn(context, *args, **kwargs):
 
 
 def generate_launch_description():
-    pkg_share = get_package_share_directory('line_follower_sim')
-    models_dir = os.path.join(pkg_share, 'models')
-    user_models = os.path.expanduser('~/.gazebo/models')
-
-    env_actions = [
+    return LaunchDescription([
         SetEnvironmentVariable('GAZEBO_MODEL_DATABASE_URI', ''),
         SetEnvironmentVariable('ALSOFT_DRIVERS', 'null'),
-        AppendEnvironmentVariable('GAZEBO_MODEL_PATH', models_dir),
-        AppendEnvironmentVariable('GAZEBO_MODEL_PATH', user_models),
-        AppendEnvironmentVariable('GAZEBO_MODEL_PATH', '/usr/share/gazebo-11/models'),
-    ]
-
-    try:
-        tb3_gazebo_share = get_package_share_directory('turtlebot3_gazebo')
-        tb3_models_dir = os.path.join(tb3_gazebo_share, 'models')
-        env_actions.append(
-            AppendEnvironmentVariable('GAZEBO_MODEL_PATH', tb3_models_dir)
-        )
-    except PackageNotFoundError:
-        pass
-
-    return LaunchDescription([
-        *env_actions,
         DeclareLaunchArgument(
             'model',
             default_value='burger',
@@ -192,7 +253,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'track',
             default_value='track1',
-            description='Track world: "track1" .. "track9" (track8/9 = black-on-white arena)',
+            description='Track world: "track1" .. "track10" (track8/9/10 = black-on-white arena)',
         ),
         DeclareLaunchArgument(
             'gui',

@@ -41,7 +41,8 @@ def _build_nodes(context, *args, **kwargs):
         ir_overrides['color_preset'] = color_preset_arg
     elif track_choice in (
         'track8', 'track8_white_arena', 'track9', 'track9_white_competition',
-        'white', 'black', 'competition', 'finals', '8', '9'
+        'track10', 'track10_gauntlet', 'gauntlet', 'championship',
+        'white', 'black', 'competition', 'finals', '8', '9', '10'
     ):
         det_overrides['color_preset'] = 'black'
         ir_overrides['color_preset'] = 'black'
@@ -154,7 +155,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'color_preset',
             default_value='auto',
-            description='Color preset ("auto", "yellow", "black", or "custom"); auto uses "black" on track8/track9',
+            description='Color preset ("auto", "yellow", "black", or "custom"); auto uses "black" on track8/track9/track10',
         ),
         OpaqueFunction(function=_build_nodes),
     ])
